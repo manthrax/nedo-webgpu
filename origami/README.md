@@ -12,11 +12,19 @@ Play the entire guided sequence, or complete free folds to record a custom seque
 
 ## Simulate your folds
 
-Choose **Simulate with NeDO** in a WebGPU browser. The bench releases the current shape under gravity with no pins. This includes the angle slider preview, even before you complete the fold. During playback, the shape comes from the current timeline position instead. Try the initial kite at 115 degrees, then compare it with the completed kite.
+In a WebGPU browser, choose **Simulate sequence** to start with a flat sheet. Kite base and Envelope run all their guided steps. Free fold runs your recorded folds and includes a pending crease at the current angle. The bench shows samples during computation, then plays the recording. Click a stage to jump to its first frame or use the step buttons to inspect individual frames.
+
+NeDO carries positions and velocities across the sequence. Every second of simulated folding has 120 steps. Each step updates preferred hinge angles and applies spring forces toward a prescribed shape at every vertex. These forces guide the fold without pinning vertices. Gravity, elastic forces and discrete self-contact act throughout. The guides switch off for the last 1.5 seconds, leaving the final preferred angles in place. This tests a specified fold path and does not plan one.
+
+[Crane precreases and base](https://manthrax.github.io/nedo-webgpu/origami/?pattern=crane) runs four fold-and-unfold motions, collapses the sheet toward a square base and lays it down before release. The base keeps a small opening for layer clearance. This experiment stops before the individual petal folds and inside reverse folds needed for a traditional crane.
+
+## Release a single pose
+
+Choose **Release pose** in a WebGPU browser. The bench releases the current shape under gravity with no pins. This includes the angle slider preview, even before you complete the fold. During playback, the shape comes from the current timeline position instead. Try the initial kite at 115 degrees, then compare it with the completed kite.
 
 The simulation records up to 1.5 seconds on your device. Scrub through the release to compare peak height above the floor and the number of vertices in self-contact. Use **Back to folds** to cancel or return to your original editor or playback position. Switching patterns starts a new sheet.
 
-The release samples a 30 cm square on a connected grid. Each point follows the fold sequence in material coordinates. Triangles approximate the creases and the starting hinge angles become preferred angles for the simulation. Bends have a finite allowance and the solver targets 2.5 mm between contacting faces. This can change the shape, especially for narrow folds. The editor itself remains geometric. The simulation tests the released shape, not the path used to fold it.
+The release samples a 30 cm square on a connected grid. Each point follows the fold sequence in material coordinates. Triangles approximate the creases and the starting hinge angles become preferred angles for the simulation. Bends have a finite allowance and the solver targets 2.5 mm between contacting faces. This can change the shape, especially for narrow folds. The editor itself remains geometric. Only Simulate sequence tests the path to the released shape.
 
 A separate CPU check looks for edge/triangle crossings at each frame. The bench tries alternative grid resolutions for early intersections. If a crossing persists, it rejects the release or truncates the recording before the crossing. Small details, coplanar overlap and crossings between frames can escape detection. The results are experimental and do not establish long-term stability.
 
@@ -34,7 +42,7 @@ The guided and free folds use a geometric model with rigid panels. It runs witho
 
 - paper.js contains the geometry and guided sequences and has no dependencies.
 - view.js uses Three.js with OrbitControls for WebGL rendering.
-- main.js connects the UI to the fold history and preview. player.js manages playback. The parent supplies the optional src/paper-test.js adapter. Copying only this folder leaves the geometric editor and timeline.
+- main.js connects the UI to the fold history and preview. player.js manages playback. The parent supplies the optional src/paper-test.js and src/paper-sequence.js adapters. Copying only this folder leaves the geometric editor and timeline.
 - The Gallery link in index.html is the only navigation back to the parent site.
 
 From the repository root, run `npx vite origami` to serve just the bench or `npx vite build origami --base=./ --outDir ../qa/standalone` for a standalone build.

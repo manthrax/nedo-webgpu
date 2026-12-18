@@ -113,8 +113,9 @@ export async function createSolver(kind='beam',experiment=null) {
     device.queue.writeBuffer(buffers[4],0,new Float32Array(3).fill(Math.log(1e-4)))
   }
   reset()
-  async function step({gravity=9.81,damping=cloth?1.6:8,ratio=cloth?1:100,kick=0,iterations=15,center=origin,motion=[0,0,0],friction=.6,selfCollision=cloth,targets=null,bodies=[]}={},count=1){
+  async function step({gravity=9.81,damping=cloth?1.6:8,ratio=cloth?1:100,kick=0,iterations=15,center=origin,motion=[0,0,0],friction=.6,selfCollision=cloth,targets=null,bodies=[],hinges=null}={},count=1){
     if(failure) throw failure
+    if(hinges)device.queue.writeBuffer(buffers[2],model.elements.length*5*4,hinges)
     if(mode){
       drivers.fill(0)
       drivers.set(targets??model.rest.flatMap(x=>[...x,0]))

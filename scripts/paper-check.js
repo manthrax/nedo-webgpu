@@ -10,6 +10,7 @@ try{
   await page.route('**/fixture.html',r=>r.fulfill({contentType:'text/html',body:'<link rel="icon" href="data:,">'}))
   await page.goto(app.resolvedUrls.local[0]+'fixture.html')
   const rows=await page.evaluate(async()=>{
+    const {sequence}=await import('/src/paper-sequence.js')
     const {simulate}=await import('/src/paper-test.js')
     const {Vector3,Ray,Box3,Plane}=await import('/node_modules/three/build/three.module.js')
     const rows=[]
@@ -22,8 +23,18 @@ try{
       mountain:[{line:crease([1,0],[-1,0],-1),degrees:90}],
       quarter:[{line:crease([1,0],[-1,0]),degrees:180},{line:crease([0,1],[0,-1]),degrees:180}]
     }
-    for(const [name,angle] of Object.entries(cases)){
-      const {frames,faces,segments}=await simulate(angle,new AbortController().signal,()=>{})
+    const sequences={crane:'crane',kiteRun:cases.kite,envelopeRun:cases.envelope,quarterRun:cases.quarter}
+    for(const [name,angle] of Object.entries({...cases,...sequences})){
+      const run=name in sequences?sequence:simulate
+      const {frames,faces,segments}=await run(angle,new AbortController().signal,()=>{})
+      const folds=run===simulate?0:name==='crane'?6:angle.length
+      let maxJump=0
+      for(let t=1;t<frames.length;t++){
+        const a=frames[t-1],b=frames[t]
+        for(let k=0;k<a.length;k+=4){
+          maxJump=Math.max(maxJump,Math.hypot(a[k]-b[k],a[k+1]-b[k+1],a[k+2]-b[k+2]))
+        }
+      }
       const plane=new Plane()
       const sheet={rest:Array.from({length:frames[0].length/4}),faces,segments}
       const vs=sheet.rest.map(()=>new Vector3())
@@ -54,13 +65,14 @@ try{
         return hits
       }
 
-      rows.push({name,frames:frames.length,crossings:frames.reduce((total,f)=>total+crossings(f),0)})
+      rows.push({name,folds,maxJumpMM:Math.round(1000*maxJump),frames:frames.length,crossings:frames.reduce((total,f)=>total+crossings(f),0)})
     }
     return rows
   })
   console.table(rows)
   for(const row of rows){
     assert.equal(row.crossings,0)
-    assert.equal(row.frames,181)
+    assert.equal(row.frames,181+row.folds*120)
+    assert(row.maxJumpMM<50)
   }
 }finally{await browser.close();await app.close()}

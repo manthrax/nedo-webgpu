@@ -19,6 +19,7 @@ function update(){
   $('step').textContent=done?'Pattern complete':preview?.custom?'Custom crease':guided()?'Guided fold':'Free fold'
   $('message').textContent=done?'Undo a fold or start another pattern.':preview?.custom?'Adjust the angle to preview the fold.':next()?.[0]??'Drag on the map to set a crease.'
   $('simulate').disabled=busy
+  $('sequence').disabled=busy||!(guided()||history.length||preview)
   $('apply').disabled=!line||busy
   $('undo').disabled=!n||busy
   $('redo').disabled=!future.length||busy
@@ -63,14 +64,18 @@ function reset(){
   const test=$('pattern').value.startsWith('test')
   $('editor').hidden=test
   $('physics').hidden=!test
-  $('simulate').hidden=!loadTest||test
+  $('runs').hidden=!loadTest||test
   $('return').hidden=true
   cancelAnimationFrame(animation)
   animation=drag=null
   stack=square()
   history=[]
   future=[]
-  if(test){runTest(Number($('pattern').value.slice(4)));return}
+  if(test){
+    if($('pattern').value==='testCrane')runTest('crane',true)
+    else runTest(Number($('pattern').value.slice(4)))
+    return
+  }
   suggest()
 }
 $('pattern').onchange=$('reset').onclick=reset
@@ -169,6 +174,12 @@ function display(t){
     const index=Math.round(t)
     const hits=view.simulation(simulation,index)
     const frame=simulation.frames[index]
+    if(simulation.labels){
+      const current=Math.min(simulation.labels.length,Math.floor(index/simulation.duration))
+      for(const [k,button] of [...$('stages').children].entries()){
+        button.setAttribute('aria-pressed',String(k===current))
+      }
+    }
     if(simulation.custom){
       const height=Math.max(...frame.filter((_,i)=>i%4===1))
       $('stats').textContent='Peak height '+Math.round(height*1000)+' mm · '+hits+' contact vertices'
@@ -196,17 +207,28 @@ function display(t){
 }
 
 // The parent project supplies the optional WebGPU experiment.
+const loadSequence=typeof __PAPER_PHYSICS__!=='undefined'&&import.meta.glob('../src/paper-sequence.js')['../src/paper-sequence.js']
 const loadTest=typeof __PAPER_PHYSICS__!=='undefined'&&import.meta.glob('../src/paper-test.js')['../src/paper-test.js']
 if(loadTest){
+  $('pattern').add(new Option('NeDO · Crane precreases & base','testCrane'))
   $('pattern').add(new Option('NeDO · Tent release','test110'))
   $('pattern').add(new Option('NeDO · Tight fold','test168'))
 }
 let resumeTime=null
-$('simulate').onclick=()=>{
+$('simulate').onclick=()=>startRun(false)
+$('sequence').onclick=()=>startRun(true)
+function startRun(full){
   player.pause()
   resumeTime=$('edit').hidden?null:Number($('time').value)
   const steps=[]
-  if(resumeTime===null){
+  if(full){
+    for(const [i,item] of clips.entries()){
+      steps.push({line:item.preview.line,degrees:180,label:recipe()[i]?.[0]})
+    }
+    if(!guided()&&preview&&editingAngle>0){
+      steps.push({line:preview.line,degrees:Number(editingAngle)})
+    }
+  }else if(resumeTime===null){
     for(const item of history)steps.push({line:item.preview.line,degrees:180})
     if(preview&&$('angle').valueAsNumber)steps.push({line:preview.line,degrees:$('angle').valueAsNumber})
   }else{
@@ -218,9 +240,9 @@ $('simulate').onclick=()=>{
   $('edit').hidden=true
   $('editor').hidden=true
   $('physics').hidden=false
-  $('simulate').hidden=true
+  $('runs').hidden=true
   $('return').hidden=false
-  runTest(steps)
+  runTest(steps,full)
 }
 $('return').onclick=()=>{
   job?.abort()
@@ -228,12 +250,18 @@ $('return').onclick=()=>{
   $('physics').hidden=true
   $('editor').hidden=false
   $('editor').inert=false
-  $('simulate').hidden=false
+  $('runs').hidden=false
   $('angle').value=editingAngle
   update()
   if(resumeTime!==null)player.seek(resumeTime)
 }
-async function runTest(angle){
+const releaseDescription=$('description').textContent
+async function runTest(angle,full=false){
+  $('stages').replaceChildren()
+  $('stages').hidden=true
+  $('description').textContent=full?
+    (angle==='crane'?'Four precreases, a square base with a small layer gap, then release. ':'')+
+    'Spring forces guide one sheet through each fold. The guides then release it under gravity. Cyan dots mark self-contact.':releaseDescription
   job=new AbortController()
   const {signal}=job
   player.configure(0,'Recording simulation')
@@ -241,10 +269,12 @@ async function runTest(angle){
   $('stats').textContent=''
   if(!Array.isArray(angle))view.draw([],null,0)
   try{
-    const {simulate}=await loadTest()
+    const simulate=full?(await loadSequence()).sequence:(await loadTest()).simulate
     signal.throwIfAborted()
-    const result=await simulate(angle,signal,f=>{
-      if(!signal.aborted)$('progress').textContent='Simulating '+Math.round(f*100)+'%'
+    const result=await simulate(angle,signal,(f,label,partial)=>{
+      if(signal.aborted)return
+      if(partial)view.simulation(partial,partial.frames.length-1)
+      $('progress').textContent=(label??'Simulating')+' '+Math.round(f*100)+'%'
     })
     if(signal.aborted)return
     simulation=result
@@ -253,6 +283,19 @@ async function runTest(angle){
       $('progress').textContent=angle.length+(angle.length===1?' fold':' folds')+' · '+result.frames[0].length/4+' vertices · 30 cm sheet'
       if(result.warning)$('progress').textContent+=' — '+result.warning
     }
+    if(result.labels){
+      $('progress').textContent=result.warning??'NeDO · 120 steps/s · '+result.frames[0].length/4+' vertices'
+      $('stages').hidden=false
+      for(const [i,label] of [...result.labels,'Release'].entries()){
+        const button=document.createElement('button')
+        button.textContent=(i+1)+'  '+label
+        const start=i*result.duration
+        button.disabled=start>=result.frames.length
+        button.onclick=()=>{player.pause();player.seek(start)}
+        $('stages').append(button)
+      }
+    }
+    if(result.frames.length<2)throw Error(result.warning??'Could not start the sequence.')
     player.configure(result.frames.length-1,'',0,1/120,1)
     player.seek(0)
     player.play()
@@ -262,4 +305,5 @@ async function runTest(angle){
     player.configure(0,Array.isArray(angle)?'Return to the editor to adjust the fold':'Select a geometric pattern to continue')
   }
 }
+if(loadTest&&new URLSearchParams(location.search).get('pattern')==='crane')$('pattern').value='testCrane'
 reset()

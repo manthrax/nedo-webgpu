@@ -47,7 +47,25 @@ try{
     await shot('release-'+label)
     await page.click('#return')
   }
+  async function checkSequence(label,folds){
+    if(label==='crane')await page.goto(root+'origami/?pattern=crane')
+    else await page.click('#sequence')
+    await page.waitForFunction(()=>document.querySelector('#stats').textContent||
+      document.querySelector('#progress').textContent.includes('unavailable'),null,{timeout:60000})
+    const message=await page.innerText('#progress')
+    assert.equal(await page.getAttribute('#time','max'),String(120*folds+180),message)
+    assert.equal(await page.locator('#stages button').count(),folds+1)
+    await page.locator('#stages button').nth(1).click()
+    assert.equal(await page.inputValue('#time'),'120')
+    await seek(120*folds-15)
+    await shot('sequence-'+label)
+    await page.locator('#stages button').last().click()
+    assert.equal(await page.inputValue('#time'),String(120*folds))
+    console.log(label,folds,'guided stages followed by release',message)
+    if(label!=='crane')await page.click('#return')
+  }
   await shot('origami')
+  await checkSequence('kite',3)
   await release('preview')
   assert.equal(await page.inputValue('#angle'),'115')
   await page.click('#simulate')
@@ -70,6 +88,7 @@ try{
     }
     assert.equal(await page.innerText('#step'),'Pattern complete')
     await shot(pattern)
+    if(pattern==='envelope')await checkSequence(pattern,4)
     await release(pattern)
     assert.equal(await page.innerText('#step'),'Pattern complete')
     await page.click('#undo')
@@ -93,6 +112,8 @@ try{
   assert.equal(await page.getAttribute('#mountain','aria-pressed'),'true')
   await page.click('#edit')
   assert.equal(await page.innerText('#count'),'1 FOLD')
+  await checkSequence('free',1)
+  await checkSequence('crane',6)
   for(const angle of [110,168]){
     await page.selectOption('#pattern','test'+angle)
     await page.waitForFunction(()=>document.querySelector('#stats').textContent.length>0,null,{timeout:20000})

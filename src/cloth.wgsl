@@ -94,6 +94,9 @@ fn gradient(@builtin(global_invocation_id) id:vec3u){
       /*end*/g+=hinge(a,b,c,nodes[u32(mesh[t+3])].candidate,.003*h*p.ratio,k/*paper*/,rest/*end*/);
     }
   }
+  /*paper*/if(p.motion.x>0.0){
+    g+=mass*p.motion.x*(x-driver.targets[i].xyz);
+  }/*end*/
   if(p.enabled>0){g+=selfGradient(i);}
   nodes[i].grad=g+mass*((x-nodes[i].inertial)/(dt*dt)+vec3f(0,p.gravity,0));
 }

@@ -58,3 +58,9 @@ aside{padding:14px 18px;gap:8px}#plan{height:150px}
 #simulate,#return{flex:none;background:#183e43;border-color:#40777e;color:#bafff4;font-weight:600}
 #simulate:hover:enabled,#return:hover{background:#23515a}
 @media(min-width:761px) and (max-height:840px){#plan{height:19vh}#editor{gap:8px}}
+
+#sequence{background:#ff987a;color:#211517;font-weight:600}
+#runs button{font-size:13px;padding:10px 8px}
+#stages{display:grid;gap:4px}
+#stages button{font-size:13px;text-align:left;white-space:normal;padding:7px 10px}
+#physics:has(#stages:not([hidden])){gap:11px}

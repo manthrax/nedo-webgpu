@@ -3,12 +3,12 @@ import {distance} from '../origami/paper.js'
 
 // Keep one material grid throughout. Every node follows its original point
 // through the fold sequence, including points inside previously folded flaps.
-export function foldedSheet(steps,cells=16){
+export function foldedSheet(steps,cells=16,positionsOnly=false,bothDiagonals=false){
   const h=.3/cells,width=cells+1
   const {node,tri,model}=fabric()
   const points=[]
   for(let i=0;i<width;i++)for(let j=0;j<width;j++){
-    node(i*h,0,-j*h)
+    if(!positionsOnly)node(i*h,0,-j*h)
     points.push([2*i/cells-1,2*j/cells-1,0])
   }
   const flat=points.map(p=>p.slice(0,2))
@@ -23,7 +23,7 @@ export function foldedSheet(steps,cells=16){
       throw Error('This crease misses the sampled sheet. Try moving it farther inside the paper.')
     }
     // Choose the grid diagonal closest to each crease in material space.
-    for(let i=0;i<cells;i++)for(let j=0;j<cells;j++){
+    if(!positionsOnly)for(let i=0;i<cells;i++)for(let j=0;j<cells;j++){
       const a=i*width+j,b=a+width,c=a+1,d=b+1
       const values=[a,b,c,d].map(k=>distances[k])
       if(Math.min(...values)>0||Math.max(...values)<0)continue
@@ -51,13 +51,13 @@ export function foldedSheet(steps,cells=16){
       p[2]=seam?pivot+offset*Math.cos(angle/2)+sign*d*Math.sin(angle/2):pivot+offset*cos+sign*d*sin
     })
   }
+  const low=Math.min(...points.map(p=>p[2]))
+  const rest=points.map(([x,y,z])=>[.15*x,.026+.15*(z-low),-.15*y])
+  if(positionsOnly)return rest
   for(let i=0;i<cells;i++)for(let j=0;j<cells;j++){
     const a=i*width+j,b=a+width,c=a+1,d=b+1
-    if(diagonal.get(a)??true){tri(b,d,a,h);tri(c,a,d,h)}
+    if(bothDiagonals?(i<cells/2)===(j<cells/2):diagonal.get(a)??true){tri(b,d,a,h);tri(c,a,d,h)}
     else{tri(a,b,c,h);tri(d,c,b,h)}
   }
-  const sheet=model()
-  const low=Math.min(...points.map(p=>p[2]))
-  sheet.rest=points.map(([x,y,z])=>[.15*x,.026+.15*(z-low),-.15*y])
-  return sheet
+  return {...model(),rest}
 }

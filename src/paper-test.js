@@ -5,7 +5,7 @@ import {fabric} from './models.js'
 import {createSolver} from './gpu.js'
 
 // Use the same signed dihedral convention as cloth.wgsl.
-function dihedral([a,b,c,d]){
+export function dihedral([a,b,c,d]){
   const diff=(p,q)=>new Vector3().subVectors(p,q)
   const n=diff(c,a).cross(diff(d,a)).normalize()
   const m=diff(d,b).cross(diff(c,b)).normalize()
