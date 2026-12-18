@@ -32,7 +32,27 @@ try{
   await page.click('.bench',{timeout:8000})
   await page.waitForSelector('#plan polygon')
   await page.waitForTimeout(300)
+  const seek=t=>page.locator('#time').evaluate((bar,t)=>{
+    bar.value=t
+    bar.dispatchEvent(new Event('input'))
+  },t)
+  async function release(label){
+    await page.click('#simulate')
+    await page.waitForFunction(()=>document.querySelector('#stats').textContent.length>0||
+      document.querySelector('#progress').textContent.includes('unavailable'),null,{timeout:30000})
+    const message=await page.innerText('#progress')
+    assert.equal(await page.getAttribute('#time','max'),'180',message)
+    await seek(180)
+    console.log(label,message,await page.innerText('#stats'))
+    await shot('release-'+label)
+    await page.click('#return')
+  }
   await shot('origami')
+  await release('preview')
+  assert.equal(await page.inputValue('#angle'),'115')
+  await page.click('#simulate')
+  await page.click('#return')
+  assert(await page.isEnabled('#apply'))
   await page.click('#play')
   await page.waitForFunction(()=>Number(document.querySelector('#time').value)>.1)
   await page.click('#play')
@@ -50,6 +70,8 @@ try{
     }
     assert.equal(await page.innerText('#step'),'Pattern complete')
     await shot(pattern)
+    await release(pattern)
+    assert.equal(await page.innerText('#step'),'Pattern complete')
     await page.click('#undo')
     await page.click('#redo')
     assert.equal(await page.innerText('#step'),'Pattern complete')
@@ -64,11 +86,9 @@ try{
   await page.click('#apply')
   await page.waitForSelector('#undo:enabled')
   assert.equal(await page.innerText('#count'),'1 FOLD')
-  const seek=t=>page.locator('#time').evaluate((bar,t)=>{
-    bar.value=t
-    bar.dispatchEvent(new Event('input'))
-  },t)
   await seek(.5)
+  await release('mountain')
+  assert.equal(await page.inputValue('#time'),'0.5')
   assert.equal(await page.inputValue('#angle'),'90')
   assert.equal(await page.getAttribute('#mountain','aria-pressed'),'true')
   await page.click('#edit')

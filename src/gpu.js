@@ -54,8 +54,9 @@ export async function createSolver(kind='beam',experiment=null) {
   // Specialize the hinge at compile time to keep legacy cloth arithmetic intact.
   const material=clothSource.replace(/\/\*(paper|flat)\*\/([\s\S]*?)\/\*end\*\//g,
     (_,kind,body)=>(kind==='paper')===(mode===8)?body:'')
+  const contacts=experiment?.thin?contactSource.replace('thickness=.007','thickness=.0025').replace('search=.018','search=.009'):contactSource
   const code=source.trim()
-    .replace('// MATERIAL',()=>cloth?material+'\n'+contactSource:beamSource)
+    .replace('// MATERIAL',()=>cloth?material+'\n'+contacts:beamSource)
     .replaceAll('PAIR_GROUP_SIZE',tiled?'8':'16')
     .replace('USE_TILES',String(tiled))
     .replace('TOPOLOGY_OFFSET',topology+'u')

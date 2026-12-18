@@ -18,6 +18,7 @@ function update(){
   $('count').textContent=guided()?Math.min(n+1,recipe().length)+' / '+recipe().length:n+(n===1?' FOLD':' FOLDS')
   $('step').textContent=done?'Pattern complete':preview?.custom?'Custom crease':guided()?'Guided fold':'Free fold'
   $('message').textContent=done?'Undo a fold or start another pattern.':preview?.custom?'Adjust the angle to preview the fold.':next()?.[0]??'Drag on the map to set a crease.'
+  $('simulate').disabled=busy
   $('apply').disabled=!line||busy
   $('undo').disabled=!n||busy
   $('redo').disabled=!future.length||busy
@@ -62,6 +63,8 @@ function reset(){
   const test=$('pattern').value.startsWith('test')
   $('editor').hidden=test
   $('physics').hidden=!test
+  $('simulate').hidden=!loadTest||test
+  $('return').hidden=true
   cancelAnimationFrame(animation)
   animation=drag=null
   stack=square()
@@ -165,7 +168,13 @@ function display(t){
   if(simulation){
     const index=Math.round(t)
     const hits=view.simulation(simulation,index)
-    const mm=Math.round(simulation.frames[index][simulation.center*4+1]*1000)
+    const frame=simulation.frames[index]
+    if(simulation.custom){
+      const height=Math.max(...frame.filter((_,i)=>i%4===1))
+      $('stats').textContent='Peak height '+Math.round(height*1000)+' mm · '+hits+' contact vertices'
+      return (index/120).toFixed(2)+' s / '+((simulation.frames.length-1)/120).toFixed(2)+' s'
+    }
+    const mm=Math.round(frame[simulation.center*4+1]*1000)
     $('stats').textContent='Ridge height '+mm+' mm · '+hits+' contact vertices'
     return (index/120).toFixed(2)+' s / 1.50 s'
   }
@@ -192,13 +201,45 @@ if(loadTest){
   $('pattern').add(new Option('NeDO · Tent release','test110'))
   $('pattern').add(new Option('NeDO · Tight fold','test168'))
 }
+let resumeTime=null
+$('simulate').onclick=()=>{
+  player.pause()
+  resumeTime=$('edit').hidden?null:Number($('time').value)
+  const steps=[]
+  if(resumeTime===null){
+    for(const item of history)steps.push({line:item.preview.line,degrees:180})
+    if(preview&&$('angle').valueAsNumber)steps.push({line:preview.line,degrees:$('angle').valueAsNumber})
+  }else{
+    for(let i=0;i<resumeTime;i++){
+      const degrees=Math.round(Math.min(1,resumeTime-i)*180)
+      if(degrees)steps.push({line:clips[i].preview.line,degrees})
+    }
+  }
+  $('edit').hidden=true
+  $('editor').hidden=true
+  $('physics').hidden=false
+  $('simulate').hidden=true
+  $('return').hidden=false
+  runTest(steps)
+}
+$('return').onclick=()=>{
+  job?.abort()
+  simulation=null
+  $('physics').hidden=true
+  $('editor').hidden=false
+  $('editor').inert=false
+  $('simulate').hidden=false
+  $('angle').value=editingAngle
+  update()
+  if(resumeTime!==null)player.seek(resumeTime)
+}
 async function runTest(angle){
   job=new AbortController()
   const {signal}=job
   player.configure(0,'Recording simulation')
   $('progress').textContent='Preparing WebGPU…'
   $('stats').textContent=''
-  view.draw([],null,0)
+  if(!Array.isArray(angle))view.draw([],null,0)
   try{
     const {simulate}=await loadTest()
     signal.throwIfAborted()
@@ -207,14 +248,18 @@ async function runTest(angle){
     })
     if(signal.aborted)return
     simulation=result
-    $('progress').textContent=angle+'° crease · 30 cm sheet · 120 steps/s'
+    if(!result.custom)$('progress').textContent=angle+'° crease · 30 cm sheet · 120 steps/s'
+    if(result.custom){
+      $('progress').textContent=angle.length+(angle.length===1?' fold':' folds')+' · '+result.frames[0].length/4+' vertices · 30 cm sheet'
+      if(result.warning)$('progress').textContent+=' — '+result.warning
+    }
     player.configure(result.frames.length-1,'',0,1/120,1)
     player.seek(0)
     player.play()
   }catch(e){
     if(signal.aborted)return
     $('progress').textContent='Simulation unavailable. '+e.message
-    player.configure(0,'Select a geometric pattern to continue')
+    player.configure(0,Array.isArray(angle)?'Return to the editor to adjust the fold':'Select a geometric pattern to continue')
   }
 }
 reset()

@@ -10,15 +10,25 @@ The dashed line bisects the two points. The orange side rotates above the sheet 
 
 Play the entire guided sequence, or complete free folds to record a custom sequence. Scrub or step between creases. Back to editing restores your work. The speed menu adjusts playback without changing simulation steps.
 
+## Simulate your folds
+
+Choose **Simulate with NeDO** in a WebGPU browser. The bench releases the current shape under gravity with no pins. This includes the angle slider preview, even before you complete the fold. During playback, the shape comes from the current timeline position instead. Try the initial kite at 115 degrees, then compare it with the completed kite.
+
+The simulation records up to 1.5 seconds on your device. Scrub through the release to compare peak height above the floor and the number of vertices in self-contact. Use **Back to folds** to cancel or return to your original editor or playback position. Switching patterns starts a new sheet.
+
+The release samples a 30 cm square on a connected grid. Each point follows the fold sequence in material coordinates. Triangles approximate the creases and the starting hinge angles become preferred angles for the simulation. Bends have a finite allowance and the solver targets 2.5 mm between contacting faces. This can change the shape, especially for narrow folds. The editor itself remains geometric. The simulation tests the released shape, not the path used to fold it.
+
+A separate CPU check looks for edge/triangle crossings at each frame. The bench tries alternative grid resolutions for early intersections. If a crossing persists, it rejects the release or truncates the recording before the crossing. Small details, coplanar overlap and crossings between frames can escape detection. The results are experimental and do not establish long-term stability.
+
 ## NeDO experiments
 
 In the parent project, choose Tent release or Tight fold. Each run records 1.5 seconds of unpinned motion locally on WebGPU. Step buttons advance by one 1/120 s frame. The two trials start with a 30 cm sheet already folded to 110 or 168 degrees. Creases use a signed rest angle and panels resist bending. Gravity, floor friction and discrete self-contact act during release. Dots count vertices near active self-contact constraints, not intersections.
 
-These are short tests of an experimental material with a 7 mm contact separation. They do not establish long-term stability or model the thickness of real paper. Run `node scripts/paper-check.js` to check nonincident edge/triangle crossings at each recorded frame. This misses coplanar overlap and crossings between frames.
+These two presets use a 7 mm contact separation. They do not establish long-term stability or model the thickness of real paper. Run `node scripts/paper-check.js` to check nonincident edge/triangle crossings at each recorded frame. This misses coplanar overlap and crossings between frames.
 
 ## Geometric editor
 
-The guided and free folds use a geometric model with rigid panels. It runs without WebGPU or NeDO. All layers on one side of a straight crease move together. The model has no force solver, collision checks, permanent material deformation or selection of individual layers. Gaps between faces are for display only. A pattern can request a physically impossible fold. Reverse folds and the full crane sequence are outside this prototype.
+The guided and free folds use a geometric model with rigid panels. It runs without WebGPU or NeDO. All layers on one side of a straight crease move together. The editor does not run a force solver or check collisions while you fold. Gaps between faces are for display only. A pattern can request a physically impossible fold. Reverse folds and the full crane sequence are outside this prototype.
 
 ## Extracting this project
 

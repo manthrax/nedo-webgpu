@@ -13,7 +13,16 @@ try{
     const {simulate}=await import('/src/paper-test.js')
     const {Vector3,Ray,Box3,Plane}=await import('/node_modules/three/build/three.module.js')
     const rows=[]
-    for(const angle of [110,168]){
+    const {patterns,crease}=await import('/origami/paper.js')
+    const guided=name=>patterns[name].map(([,a,b])=>({line:crease(a,b),degrees:180}))
+    const cases={
+      tent:110,tight:168,
+      preview:[{...guided('kite')[0],degrees:115}],
+      kite:guided('kite'),envelope:guided('envelope'),
+      mountain:[{line:crease([1,0],[-1,0],-1),degrees:90}],
+      quarter:[{line:crease([1,0],[-1,0]),degrees:180},{line:crease([0,1],[0,-1]),degrees:180}]
+    }
+    for(const [name,angle] of Object.entries(cases)){
       const {frames,faces,segments}=await simulate(angle,new AbortController().signal,()=>{})
       const plane=new Plane()
       const sheet={rest:Array.from({length:frames[0].length/4}),faces,segments}
@@ -45,10 +54,13 @@ try{
         return hits
       }
 
-      rows.push({angle,frames:frames.length,crossings:frames.reduce((total,f)=>total+crossings(f),0)})
+      rows.push({name,frames:frames.length,crossings:frames.reduce((total,f)=>total+crossings(f),0)})
     }
     return rows
   })
   console.table(rows)
-  for(const row of rows)assert.equal(row.crossings,0)
+  for(const row of rows){
+    assert.equal(row.crossings,0)
+    assert.equal(row.frames,181)
+  }
 }finally{await browser.close();await app.close()}
