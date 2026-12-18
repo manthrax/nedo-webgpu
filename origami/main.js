@@ -1,3 +1,4 @@
+import {createPlayer} from './player.js'
 import {square,fold,area,patterns,crease,split} from './paper.js'
 import {createView} from './view.js'
 
@@ -25,6 +26,12 @@ function update(){
     $(id).disabled=!line||busy
     $(id).setAttribute('aria-pressed',String(line?.sign===(id==='valley'?1:-1)))
   }
+  map(stack,preview)
+  draw()
+  configureTimeline(busy)
+}
+function map(stack,preview){
+  const line=preview?.line
   const pieces=line?split(stack,line):{stay:stack,move:[],seams:[]}
   let svg=''
   for(const face of [...pieces.stay,...pieces.move]){
@@ -34,7 +41,6 @@ function update(){
   for(const seam of pieces.seams)svg+='<polyline points="'+points(seam)+'" stroke="white" stroke-width="2" stroke-dasharray="5 3"/>'
   if(line)svg+=dot(preview.from,'#492621')+dot(preview.to,'#aeffec')
   plan.innerHTML=svg
-  draw()
 }
 function draw(){
   const degrees=preview?Number($('angle').value):0
@@ -48,15 +54,24 @@ function suggest(){
   update()
 }
 function reset(){
+  job?.abort()
+  simulation=null
+  player.pause()
+  $('edit').hidden=true
+  $('editor').inert=false
+  const test=$('pattern').value.startsWith('test')
+  $('editor').hidden=test
+  $('physics').hidden=!test
   cancelAnimationFrame(animation)
   animation=drag=null
   stack=square()
   history=[]
   future=[]
+  if(test){runTest(Number($('pattern').value.slice(4)));return}
   suggest()
 }
 $('pattern').onchange=$('reset').onclick=reset
-$('angle').oninput=draw
+$('angle').oninput=()=>{editingAngle=$('angle').value;draw()}
 $('home').onclick=()=>view.reset()
 $('top').onclick=()=>view.reset(true)
 $('valley').onclick=()=>{preview.line.sign=1;update()}
@@ -111,7 +126,7 @@ plan.onpointerdown=e=>{
   plan.setPointerCapture(e.pointerId)
 }
 plan.onpointermove=e=>{
-  if(drag?.id!==e.pointerId)return
+  if(animation||drag?.id!==e.pointerId)return
   const from=drag.from,to=position(e)
   const line=crease(from,to,preview?.line.sign)
   if(!line||!split(stack,line).seams.length)return
@@ -121,4 +136,85 @@ plan.onpointermove=e=>{
   update()
 }
 plan.onlostpointercapture=()=>{drag=null}
+let editingAngle,clips=[],simulation,job
+const player=createPlayer(display,()=>{
+  $('edit').hidden=true
+  $('editor').inert=false
+  $('angle').value=editingAngle
+  update()
+})
+function configureTimeline(busy){
+  editingAngle=$('angle').value
+  clips=history.slice()
+  if(guided()){
+    let before=stack
+    for(let i=history.length;i<recipe().length;i++){
+      const [,from,to]=recipe()[i]
+      const saved=future[future.length-1-(i-history.length)]
+      const choice=i===history.length?preview:saved?.preview??{from,to,line:crease(from,to)}
+      const after=fold(before,choice.line)
+      clips.push({before,after,preview:choice})
+      before=after
+    }
+  }
+  const n=clips.length
+  player.configure(busy?0:n,n?'Playback · '+n+(n===1?' fold':' folds'):'Complete a fold to replay',history.length)
+}
+
+function display(t){
+  if(simulation){
+    const index=Math.round(t)
+    const hits=view.simulation(simulation,index)
+    const mm=Math.round(simulation.frames[index][simulation.center*4+1]*1000)
+    $('stats').textContent='Ridge height '+mm+' mm · '+hits+' contact vertices'
+    return (index/120).toFixed(2)+' s / 1.50 s'
+  }
+  $('edit').hidden=false
+  $('editor').inert=true
+  const i=Math.min(Math.floor(t),clips.length-1)
+  const {before,preview}=clips[i]
+  const degrees=Math.round(180*(t-i))
+  $('angle').value=degrees
+  $('degrees').textContent=degrees+'°'
+  $('message').textContent=recipe()[i]?.[0]??'Recorded crease'
+  $('step').textContent='Playback'
+  $('count').textContent=(i+1)+' / '+clips.length
+  $('apply').disabled=true
+  for(const id of ['valley','mountain'])$(id).setAttribute('aria-pressed',String(preview.line.sign===(id==='valley'?1:-1)))
+  map(before,preview)
+  view.draw(before,preview.line,degrees)
+  return 'Fold '+(i+1)+' of '+clips.length+' · '+degrees+'°'
+}
+
+// The parent project supplies the optional WebGPU experiment.
+const loadTest=typeof __PAPER_PHYSICS__!=='undefined'&&import.meta.glob('../src/paper-test.js')['../src/paper-test.js']
+if(loadTest){
+  $('pattern').add(new Option('NeDO · Tent release','test110'))
+  $('pattern').add(new Option('NeDO · Tight fold','test168'))
+}
+async function runTest(angle){
+  job=new AbortController()
+  const {signal}=job
+  player.configure(0,'Recording simulation')
+  $('progress').textContent='Preparing WebGPU…'
+  $('stats').textContent=''
+  view.draw([],null,0)
+  try{
+    const {simulate}=await loadTest()
+    signal.throwIfAborted()
+    const result=await simulate(angle,signal,f=>{
+      if(!signal.aborted)$('progress').textContent='Simulating '+Math.round(f*100)+'%'
+    })
+    if(signal.aborted)return
+    simulation=result
+    $('progress').textContent=angle+'° crease · 30 cm sheet · 120 steps/s'
+    player.configure(result.frames.length-1,'',0,1/120,1)
+    player.seek(0)
+    player.play()
+  }catch(e){
+    if(signal.aborted)return
+    $('progress').textContent='Simulation unavailable. '+e.message
+    player.configure(0,'Select a geometric pattern to continue')
+  }
+}
 reset()

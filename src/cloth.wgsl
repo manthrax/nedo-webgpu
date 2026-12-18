@@ -2,7 +2,7 @@
 fn normalGrad(normal:vec3f,len:f32,g:vec3f)->vec3f{
   return (g-normal*dot(normal,g))/len;
 }
-fn hinge(x0:vec3f,x1:vec3f,x2:vec3f,x3:vec3f,weight:f32,k:u32)->vec3f{
+fn hinge(x0:vec3f,x1:vec3f,x2:vec3f,x3:vec3f,weight:f32,k:u32/*paper*/,rest:f32/*end*/)->vec3f{
   let a=x2-x0; let b=x3-x0; let c=x3-x1; let d=x2-x1;
   let first=cross(a,b); let second=cross(c,d); let edge=x3-x2;
   let al=length(first); let bl=length(second); let el=length(edge);
@@ -10,7 +10,13 @@ fn hinge(x0:vec3f,x1:vec3f,x2:vec3f,x3:vec3f,weight:f32,k:u32)->vec3f{
   let n1=first/al; let n2=second/bl; let tangent=edge/el;
   let axis=cross(n1,n2);
   let co=dot(n1,n2); let si=dot(tangent,axis);
-  let scale=weight*atan2(si,co)/(co*co+si*si);
+  /*paper*/var angle=atan2(si,co);
+  if(mode==8u){
+    let delta=angle-rest;
+    angle=atan2(sin(delta),cos(delta));
+  }
+  let scale=weight*angle/(co*co+si*si);/*end*/
+  /*flat*/let scale=weight*atan2(si,co)/(co*co+si*si);/*end*/
   let dc=-si*scale; let ds=co*scale;
   let g1=normalGrad(n1,al,dc*n2+ds*cross(n2,tangent));
   let g2=normalGrad(n2,bl,dc*n1+ds*cross(tangent,n1));
@@ -83,7 +89,9 @@ fn gradient(@builtin(global_invocation_id) id:vec3u){
       g+=select(select(-g1-g2,g1,k==1),g2,k==2);
       mass+=0.4*h*h2/6.0;
     }else{
-      g+=hinge(a,b,c,nodes[u32(mesh[t+3])].candidate,.003*h*p.ratio,k);
+      /*paper*/var rest=0.0;
+      if(mode==8u){rest=mesh[(arrayLength(&mesh)/6)*5+t/5];}
+      /*end*/g+=hinge(a,b,c,nodes[u32(mesh[t+3])].candidate,.003*h*p.ratio,k/*paper*/,rest/*end*/);
     }
   }
   if(p.enabled>0){g+=selfGradient(i);}

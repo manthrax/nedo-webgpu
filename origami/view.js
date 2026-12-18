@@ -24,8 +24,8 @@ export function createView(host){
   reset()
   new ResizeObserver(()=>{
     const w=host.clientWidth,h=host.clientHeight
-    const span=1.76/Math.min(w,h)
-    Object.assign(camera,{left:-w*span,right:w*span,top:h*span,bottom:-h*span})
+    const span=1.72/Math.min(w,h-95)
+    Object.assign(camera,{left:-w*span,right:w*span,top:(h-72)*span,bottom:-(h+72)*span})
     camera.updateProjectionMatrix()
     renderer.setSize(w,h)
     render()
@@ -45,10 +45,13 @@ export function createView(host){
   const materials=[0xff6846,0xffe3b7].map(color=>new T.MeshStandardMaterial({color,roughness:.88}))
   const outline=new T.LineBasicMaterial({color:0x733c37,transparent:true,opacity:.58})
   const guide=new T.LineDashedMaterial({color:0x103b4f,dashSize:.045,gapSize:.027,depthTest:false,transparent:true})
-  function draw(stack,line,degrees){
+  function clear(){
     const used=new Set(paper.children.map(o=>o.geometry))
     paper.clear()
     used.forEach(g=>g.dispose())
+  }
+  function draw(stack,line,degrees){
+    clear()
     const angle=degrees*Math.PI/180
     const {stay,move,seams}=line?split(stack,line):{stay:stack,move:[],seams:[]}
     const gap=.005/(stay.length+move.length)
@@ -86,5 +89,30 @@ export function createView(host){
     }
     render()
   }
-  return {draw,reset}
+  const contacts=new T.PointsMaterial({color:0x63fff1,size:6,depthTest:false,transparent:true})
+  function simulation({faces,frames},index){
+    clear()
+    const data=frames[index],points=[],hits=[]
+    for(let k=0;k<data.length;k+=4){
+      const v=new T.Vector3(data[k],-data[k+2],data[k+1]).multiplyScalar(6)
+      points.push(v)
+      if(data[k+3])hits.push(v)
+    }
+    const g=new T.BufferGeometry().setFromPoints(points)
+    const ids=faces.flat()
+    g.setIndex(ids)
+    g.computeVertexNormals()
+    const back=g.clone()
+    back.setIndex(ids.reverse())
+    back.computeVertexNormals()
+    paper.add(new T.Mesh(g,materials[0]),new T.Mesh(back,materials[1]))
+    paper.add(new T.LineSegments(new T.WireframeGeometry(g),outline))
+    const dots=new T.Points(new T.BufferGeometry().setFromPoints(hits),contacts)
+    dots.renderOrder=2
+    if(hits.length)paper.add(dots)
+    else dots.geometry.dispose()
+    render()
+    return hits.length
+  }
+  return {draw,reset,simulation}
 }

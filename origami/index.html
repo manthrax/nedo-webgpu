@@ -15,11 +15,29 @@
 <main>
 <section id="view" aria-label="Paper preview">
   <div class="tools"><button id="top">Top view</button><button id="home">Reset view</button></div>
+  <div id="transport">
+    <div class="row"><span id="position">Playback</span><button id="edit" hidden>Back to editing</button></div>
+    <input type="range" id="time" min="0" max="1" step="any" value="0" aria-label="Playback position">
+    <div class="pair">
+      <button id="prev" aria-label="Previous step">&#9198;&#xfe0e;</button>
+      <button id="play">Play</button>
+      <button id="next" aria-label="Next step">&#9197;&#xfe0e;</button>
+      <select id="speed" aria-label="Playback speed"><option value=".25">0.25x</option><option value=".5">0.5x</option><option value="1" selected>1x</option><option value="2">2x</option></select>
+    </div>
+  </div>
   <div id="hint">Drag to orbit · Scroll to zoom</div>
 </section>
 <aside>
   <label for="pattern">Pattern</label>
   <select id="pattern"><option value="kite">Kite base</option><option value="envelope">Envelope</option><option value="free">Free fold</option></select>
+  <section id="physics" hidden>
+    <b>NeDO / WebGPU</b>
+    <p>One creased sheet drops onto a floor under gravity. No pins hold it up. Bright dots mark vertices in self-contact.</p>
+    <p id="progress" role="status"></p>
+    <div id="stats"></div>
+    <p>Experimental material. Contact is checked at discrete steps and can miss intersections.</p>
+  </section>
+  <div id="editor">
   <div class="row"><b id="step"></b><span id="count"></span></div>
   <div id="message" role="status"></div>
   <svg id="plan" viewBox="-120 -120 240 240" aria-label="Fold map. Drag from a point on the paper to its destination."></svg>
@@ -29,6 +47,7 @@
   <input id="angle" type="range" min="0" max="180" value="62">
   <button id="apply">Complete fold</button>
   <div class="pair"><button id="undo">Undo</button><button id="redo">Redo</button><button id="reset">Start over</button></div>
+  </div>
 </aside>
 </main>
 <script type="module" src="./main.js"></script>

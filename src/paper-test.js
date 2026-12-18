@@ -1,0 +1,40 @@
+import {Vector3} from 'three'
+import {fabric} from './models.js'
+import {createSolver} from './gpu.js'
+
+// Use the same signed dihedral convention as cloth.wgsl.
+function dihedral([a,b,c,d]){
+  const diff=(p,q)=>new Vector3().subVectors(p,q)
+  const n=diff(c,a).cross(diff(d,a)).normalize()
+  const m=diff(d,b).cross(diff(c,b)).normalize()
+  return Math.atan2(diff(d,c).normalize().dot(n.clone().cross(m)),n.dot(m))
+}
+
+export async function simulate(degrees,signal,progress){
+  const {node,tri,model}=fabric()
+  const half=6,h=.025,width=2*half+1
+  const tilt=degrees*Math.PI/360
+  for(let i=-half;i<=half;i++)for(let j=-half;j<=half;j++){
+    node(i*h*Math.cos(tilt),.026+(half-Math.abs(i))*h*Math.sin(tilt),j*h)
+  }
+  for(let i=0;i<width-1;i++)for(let j=0;j<width-1;j++){
+    const a=i*width+j,b=a+width,c=a+1,d=b+1
+    tri(b,a,d,h)
+    tri(c,d,a,h)
+  }
+  const sheet=model()
+  sheet.elements.forEach(([a,b,c,d],k)=>{
+    if(d>=0)sheet.second[k]=dihedral([a,b,c,d].map(i=>new Vector3(...sheet.rest[i])))
+  })
+  const solver=await createSolver('cloth',{model:sheet,pins:0,mode:8,checkpoint:'../nedo.bin'})
+  const frames=[new Float32Array(sheet.rest.flatMap(p=>[...p,0]))]
+  try{
+    const targets=new Float32Array(width*width*4)
+    for(let i=1;i<=180;i++){
+      signal.throwIfAborted()
+      frames.push(await solver.step({targets,selfCollision:true,damping:5,ratio:45,friction:.8}))
+      if(i%12===0)progress(i/180)
+    }
+    return {frames,faces:sheet.faces,segments:sheet.segments,center:half*width+half}
+  }finally{solver.dispose()}
+}

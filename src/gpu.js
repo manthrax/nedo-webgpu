@@ -51,8 +51,11 @@ export async function createSolver(kind='beam',experiment=null) {
     for(const [a,b,c] of model.faces)links.push(a,b,c)
     for(const [a,b] of model.segments)links.push(a,b)
   }
+  // Specialize the hinge at compile time to keep legacy cloth arithmetic intact.
+  const material=clothSource.replace(/\/\*(paper|flat)\*\/([\s\S]*?)\/\*end\*\//g,
+    (_,kind,body)=>(kind==='paper')===(mode===8)?body:'')
   const code=source.trim()
-    .replace('// MATERIAL',()=>cloth?clothSource+'\n'+contactSource:beamSource)
+    .replace('// MATERIAL',()=>cloth?material+'\n'+contactSource:beamSource)
     .replaceAll('PAIR_GROUP_SIZE',tiled?'8':'16')
     .replace('USE_TILES',String(tiled))
     .replace('TOPOLOGY_OFFSET',topology+'u')
@@ -64,7 +67,7 @@ export async function createSolver(kind='beam',experiment=null) {
   const module=device.createShaderModule({code})
   const errors=(await module.getCompilationInfo()).messages.filter(m=>m.type==='error')
   if(errors.length) throw Error(errors.map(m=>m.lineNum+' '+m.message).join('\n'))
-  const weights = new Float32Array(await (await fetch('./nedo.bin')).arrayBuffer())
+  const weights = new Float32Array(await (await fetch(experiment?.checkpoint??'./nedo.bin')).arrayBuffer())
   if(weights.length!==offsets['scale_head.2.bias']+3) throw Error('Invalid checkpoint size')
   const initial=new Float32Array(n*228)
 
@@ -157,5 +160,5 @@ export async function createSolver(kind='beam',experiment=null) {
     if(!result.every(x=>Number.isFinite(x)&&Math.abs(x)<3)) throw Error('Simulation diverged. Restart the scene.')
     return result
   }
-  return {step,reset,adapter:adapter.info.description||adapter.info.vendor}
+  return {step,reset,dispose:()=>device.destroy(),adapter:adapter.info.description||adapter.info.vendor}
 }

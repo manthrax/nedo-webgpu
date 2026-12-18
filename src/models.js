@@ -33,7 +33,7 @@ function lattice(nx,ny,nz,point){
   return {rest,elements,incident,graph:graph.map(row=>[...row]),faces:[...surface.values()],index}
 }
 
-function fabric(){
+export function fabric(){
   const rest=[],faces=[],elements=[],incident=[],graph=[],edges=new Map(),uv=[],second=[]
   function node(x,y,z,u,v){
     const i=rest.length

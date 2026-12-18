@@ -35,3 +35,22 @@ aside{padding:14px 18px;gap:8px}#plan{height:150px}
 .tools{left:10px;top:8px}.tools button{font-size:12px;padding:6px}
 #hint{font-size:11px;bottom:8px;left:12px}
 }
+
+[hidden]{display:none!important}
+#editor,#physics{display:flex;flex-direction:column;gap:10px}
+#physics{gap:20px}
+#progress,#stats{color:var(--accent);font-variant-numeric:tabular-nums;line-height:1.8}
+#transport{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);width:min(450px,96%);padding:8px 14px 12px;background:#0e1925ef;border:1px solid #3b5363;border-radius:14px}
+#transport button,#speed{padding:5px 10px;font-size:13px}
+#transport .row{margin:0;height:28px;font-size:13px}
+#transport input{display:block;margin:6px 0 10px}
+#play{flex:2}
+#edit{flex:none;color:var(--accent)}
+#hint{left:auto;right:20px;bottom:auto;top:30px}
+@media(max-width:950px){#hint{display:none}}
+@media(max-width:760px){
+  #view{height:46dvh;min-height:285px}
+  #transport{bottom:4px;padding:3px 9px 6px}
+  #transport input{margin:1px 0 5px}
+  #editor{gap:8px}
+}
