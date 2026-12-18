@@ -15,7 +15,10 @@ try{
   page.on('console',m=>{if(m.type()==='error')errors.push(m.text())})
   const shot=name=>page.screenshot({path:'qa/'+name+'.jpg',quality:85})
   const wait=t=>page.waitForFunction(t=>parseFloat(document.querySelector('#clock').textContent)>=t,t,{timeout:20000})
-  await page.goto(base+'?gallery')
+  await page.goto(base)
+  await page.locator('#scenes a').first().waitFor({state:'visible'})
+  assert.equal(await page.locator('canvas').count(),0)
+  assert.equal(await page.locator('#browse').isVisible(),false)
   await page.waitForFunction(()=>Array.from(document.images).every(x=>x.naturalWidth>0))
   await shot('gallery')
   const links=await page.locator('#scenes a').evaluateAll(items=>items.map(a=>a.href))
@@ -24,6 +27,8 @@ try{
     const kind=new URL(url).searchParams.get('scene')||'fold'
     await page.goto(url)
     await wait(.12)
+    assert.equal(await page.locator('nav a,nav button').count(),1)
+    assert(await page.locator('#browse').isVisible())
     await page.click('#home')
     if(kind==='ball'){
       await page.waitForFunction(()=>parseFloat(document.querySelector('#deflection').textContent)<150)

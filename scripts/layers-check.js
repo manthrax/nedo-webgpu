@@ -93,7 +93,7 @@ try{
     assert(result.drop[2]>result.drop[1]+.005&&result.drop[1]>result.drop[0]+.005)
   }
   await page.goto(app.resolvedUrls.local[0])
-  await page.click('#layers')
+  await page.click('#scenes a[href*=layers]')
   await page.waitForFunction(()=>parseFloat(document.querySelector('#clock').textContent)>1.4)
   await page.screenshot({path:'layers.png'})
   await page.click('#play')

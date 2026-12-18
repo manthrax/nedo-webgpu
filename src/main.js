@@ -5,7 +5,7 @@ import {createScene} from './scene.js'
 
 const $=id=>document.getElementById(id)
 const cloth=new URLSearchParams(location.search).get('scene')!=='beam'
-$(layered?'layers':cloth?'cloth':'beam').setAttribute('aria-current','page')
+document.body.classList.toggle('cloth',cloth)
 const query=new URLSearchParams(location.search)
 let isFolded=!layered&&query.get('drop')==='fold'
 const positions=()=>cloth?(isFolded?folded:sheet.rest):undefined

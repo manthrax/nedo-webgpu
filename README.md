@@ -2,7 +2,7 @@
 
 Twelve interactive browser demos adapted from [Neural Deformable Optimizer](https://github.com/zhojyu/nedo) by Jingyu Zhou, Chenyang Zhou, Junjie Cao, Miles Macklin and Anka He Chen.
 
-**[Open the gallery](https://manthrax.github.io/nedo-webgpu/?gallery=1)**  |  [Multilayer cloth](https://manthrax.github.io/nedo-webgpu/?scene=layers)  |  [Folded drop](https://manthrax.github.io/nedo-webgpu/?drop=fold)  |  [Elastic beam](https://manthrax.github.io/nedo-webgpu/?scene=beam)
+**[Open the gallery](https://manthrax.github.io/nedo-webgpu/)**  |  [Multilayer cloth](https://manthrax.github.io/nedo-webgpu/?scene=layers)  |  [Folded drop](https://manthrax.github.io/nedo-webgpu/?drop=fold)  |  [Elastic beam](https://manthrax.github.io/nedo-webgpu/?scene=beam)
 
 [![Three layers of fabric draped over a sphere](public/preview.png)](https://manthrax.github.io/nedo-webgpu/?scene=layers)
 
@@ -21,9 +21,9 @@ npm run dev
 
 Open http://127.0.0.1:5174/ in Chrome or Edge. All presets use the same pretrained optimizer.
 
-- **Cloth** opens by default. Drag the rounded center of the drape to move the sphere underneath. Drag outside it to orbit. Try **Sweep sphere** for continuous motion or **See through fabric** to inspect contact. Set friction near zero to make the cloth slip. The chart tracks the lowest vertex above the floor.
+- Choose **Cloth over sphere** from the gallery. Drag the rounded center of the drape to move the sphere underneath. Drag outside it to orbit. Try **Sweep sphere** for continuous motion or **See through fabric** to inspect contact. Set friction near zero to make the cloth slip. The chart tracks the lowest vertex above the floor.
 - **Layers** drops three differently sized sheets. Click **Top**, **Middle** or **Bottom** to show or hide individual sheets.
-- **Beam** is available via the scene switch or https://manthrax.github.io/nedo-webgpu/?scene=beam. Click **Apply impulse** to swing it sideways and inspect the tip displacement.
+- **Beam** is available via the gallery or https://manthrax.github.io/nedo-webgpu/?scene=beam. Click **Apply impulse** to swing it sideways and inspect the tip displacement.
 
 Scroll to zoom and use the upper-right control to reset the camera. Pause and single-step to inspect the mesh. Restart resets the simulation and retains your controls. Restore defaults resets the sliders.
 

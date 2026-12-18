@@ -48,7 +48,7 @@ try{
   await page.click('#defaults')
   const built=await preview({preview:{host:'127.0.0.1',port:5188}})
   try{
-    await page.goto(built.resolvedUrls.local[0])
+    await page.goto(built.resolvedUrls.local[0]+'?scene=cloth')
     await page.getByText('WebGPU live').waitFor({timeout:8000})
     await page.waitForFunction(()=>parseFloat(document.querySelector('#clock').textContent)>.12)
     await page.click('#browse')

@@ -68,7 +68,7 @@ try{
     assert(rows[0].peak>0 && rows[1].peak===0)
     assert(rows[1].hits>0)
   }
-  await page.goto(app.resolvedUrls.local[0])
+  await page.goto(app.resolvedUrls.local[0]+'?scene=cloth')
   await page.getByText('WebGPU live').waitFor({timeout:10000})
   await page.waitForFunction(()=>parseFloat(document.querySelector('#clock').textContent)>1.6)
   await page.screenshot({path:'fine.png'})
