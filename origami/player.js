@@ -44,5 +44,5 @@ export function createPlayer(show,restore){
   $('play').onclick=play
   bar.oninput=()=>{pause();seek(Number(bar.value))}
   $('edit').onclick=()=>{pause();restore()}
-  return {configure,play,seek,pause}
+  return {configure,play,seek,pause,get playing(){return !!request}}
 }

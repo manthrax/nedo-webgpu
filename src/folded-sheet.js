@@ -1,6 +1,18 @@
 import {fabric} from './models.js'
 import {distance} from '../origami/paper.js'
 
+// Try the selected number of cells first, then neighboring grids when
+// an edge lands on a crease. Auto preserves the original sampling order.
+export function meshCandidates(requested,defaults){
+  if(!requested)return defaults
+  const sizes=new Set([requested])
+  for(let d=1;d<=4;d++){
+    if(requested+d<=25)sizes.add(requested+d)
+    if(requested-d>=8)sizes.add(requested-d)
+  }
+  return [...new Set([...sizes,...defaults])]
+}
+
 // Keep one material grid throughout. Every node follows its original point
 // through the fold sequence, including points inside previously folded flaps.
 export function foldedSheet(steps,cells=16,positionsOnly=false,bothDiagonals=false){

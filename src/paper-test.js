@@ -1,5 +1,5 @@
 import {crossingTest} from './paper-contact.js'
-import {foldedSheet} from './folded-sheet.js'
+import {foldedSheet,meshCandidates} from './folded-sheet.js'
 import {Vector3} from 'three'
 import {fabric} from './models.js'
 import {createSolver} from './gpu.js'
@@ -12,9 +12,9 @@ export function dihedral([a,b,c,d]){
   return Math.atan2(diff(d,c).normalize().dot(n.clone().cross(m)),n.dot(m))
 }
 
-function tent(degrees){
+function tent(degrees,cells){
   const {node,tri,model}=fabric()
-  const half=6,h=.025,width=2*half+1
+  const half=cells/2,h=.3/cells,width=cells+1
   const tilt=degrees*Math.PI/360
   for(let i=-half;i<=half;i++)for(let j=-half;j<=half;j++){
     node(i*h*Math.cos(tilt),.026+(half-Math.abs(i))*h*Math.sin(tilt),j*h)
@@ -27,13 +27,13 @@ function tent(degrees){
   return model()
 }
 
-export async function simulate(input,signal,progress){
+export async function simulate(input,signal,progress,requested=0){
   const custom=Array.isArray(input)
-  if(!custom)return record(tent(input),signal,progress)
+  if(!custom)return record(tent(input,requested||12),signal,progress)
   // A crease can fall between grid rows. Retry a different discretization
   // if it produces a piercing at release or during the initial impact.
   let attempts=0
-  for(const cells of [16,17,13,15,14,18,19,20]){
+  for(const cells of meshCandidates(requested,[16,17,13,15,14,18,19,20])){
     signal.throwIfAborted()
     const sheet=foldedSheet(input,cells)
     const check=crossingTest(sheet)

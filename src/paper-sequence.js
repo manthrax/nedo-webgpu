@@ -1,5 +1,5 @@
 import {Vector3} from 'three'
-import {foldedSheet} from './folded-sheet.js'
+import {foldedSheet,meshCandidates} from './folded-sheet.js'
 import {crossingTest} from './paper-contact.js'
 import {createSolver} from './gpu.js'
 import {dihedral} from './paper-test.js'
@@ -46,11 +46,11 @@ function target(steps,cells,stage,t){
   return foldedSheet([...steps.slice(0,stage),current],cells,true)
 }
 
-export async function sequence(steps,signal,progress,cells=steps==='crane'?12:16){
+export async function sequence(steps,signal,progress,requested=0){
   const crane=steps==='crane'
   const labels=crane?stages:steps.map((step,i)=>step.label||'Fold '+(i+1))
-  let sheet
-  for(const size of new Set([cells,17,15,14,18,13,20])){
+  let sheet,cells
+  for(const size of crane?[requested||12]:meshCandidates(requested,[16,17,15,14,18,13,20])){
     sheet=foldedSheet(crane?[]:steps,size,false,crane)
     if(crane||!crossingTest(sheet)(new Float32Array(sheet.rest.flatMap(p=>[...p,0])))){
       cells=size

@@ -57,6 +57,8 @@ function suggest(){
 }
 function reset(){
   job?.abort()
+  activeRun=null
+  describeMesh()
   simulation=null
   player.pause()
   $('edit').hidden=true
@@ -214,6 +216,32 @@ if(loadTest){
   $('pattern').add(new Option('NeDO · Tent release','test110'))
   $('pattern').add(new Option('NeDO · Tight fold','test168'))
 }
+const resolution=$('resolution')
+let activeRun=null
+function describeMesh(actual=0){
+  const requested=Number(resolution.value)
+  const width=actual||requested
+  const adjusted=!!(actual&&requested&&requested!==actual)
+  $('meshInfo').classList.toggle('adjusted',adjusted)
+  const prefix=adjusted?'Adjusted to ':actual?'Using ':''
+  $('meshInfo').textContent=width?
+    prefix+width+'×'+width+' · '+width**2+' vertices · '+2*(width-1)**2+' triangles':
+    'NeDO chooses the grid for each simulation.'
+}
+if(loadTest){
+  $('meshControls').hidden=false
+  for(const width of [9,13,17,21,25])resolution.add(new Option(width+' × '+width,width))
+  const grid=new URLSearchParams(location.search).get('grid')
+  if([...resolution.options].some(o=>o.value===grid))resolution.value=grid
+  resolution.onchange=()=>{
+    describeMesh()
+    if(activeRun){
+      const {angle,full}=activeRun
+      const paused=simulation&&!player.playing
+      runTest(angle,full,paused?Number($('time').value):activeRun.cursor)
+    }
+  }
+}
 let resumeTime=null
 $('simulate').onclick=()=>startRun(false)
 $('sequence').onclick=()=>startRun(true)
@@ -246,6 +274,8 @@ function startRun(full){
 }
 $('return').onclick=()=>{
   job?.abort()
+  activeRun=null
+  describeMesh()
   simulation=null
   $('physics').hidden=true
   $('editor').hidden=false
@@ -256,7 +286,12 @@ $('return').onclick=()=>{
   if(resumeTime!==null)player.seek(resumeTime)
 }
 const releaseDescription=$('description').textContent
-async function runTest(angle,full=false){
+async function runTest(angle,full=false,cursor=null){
+  job?.abort()
+  activeRun={angle,full,cursor}
+  simulation=null
+  const cells=Math.max(0,Number(resolution.value)-1)
+  describeMesh()
   $('stages').replaceChildren()
   $('stages').hidden=true
   $('description').textContent=full?
@@ -275,16 +310,18 @@ async function runTest(angle,full=false){
       if(signal.aborted)return
       if(partial)view.simulation(partial,partial.frames.length-1)
       $('progress').textContent=(label??'Simulating')+' '+Math.round(f*100)+'%'
-    })
+    },cells)
     if(signal.aborted)return
     simulation=result
+    activeRun.cursor=null
+    describeMesh(Math.sqrt(result.frames[0].length/4))
     if(!result.custom)$('progress').textContent=angle+'° crease · 30 cm sheet · 120 steps/s'
     if(result.custom){
-      $('progress').textContent=angle.length+(angle.length===1?' fold':' folds')+' · '+result.frames[0].length/4+' vertices · 30 cm sheet'
+      $('progress').textContent=angle.length+(angle.length===1?' fold':' folds')+' · 30 cm sheet'
       if(result.warning)$('progress').textContent+=' — '+result.warning
     }
     if(result.labels){
-      $('progress').textContent=result.warning??'NeDO · 120 steps/s · '+result.frames[0].length/4+' vertices'
+      $('progress').textContent=result.warning??'NeDO · 120 steps/s'
       $('stages').hidden=false
       for(const [i,label] of [...result.labels,'Release'].entries()){
         const button=document.createElement('button')
@@ -297,8 +334,8 @@ async function runTest(angle,full=false){
     }
     if(result.frames.length<2)throw Error(result.warning??'Could not start the sequence.')
     player.configure(result.frames.length-1,'',0,1/120,1)
-    player.seek(0)
-    player.play()
+    player.seek(cursor??0)
+    if(cursor===null)player.play()
   }catch(e){
     if(signal.aborted)return
     $('progress').textContent='Simulation unavailable. '+e.message

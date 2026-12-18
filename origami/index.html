@@ -30,6 +30,15 @@
 <aside>
   <label for="pattern">Pattern</label>
   <select id="pattern"><option value="kite">Kite base</option><option value="envelope">Envelope</option><option value="free">Free fold</option></select>
+  <div id="meshControls" hidden>
+    <div class="row">
+      <label for="resolution">Mesh resolution</label>
+      <select id="resolution" aria-describedby="meshInfo">
+        <option value="0">Auto</option>
+      </select>
+    </div>
+    <p id="meshInfo" aria-live="polite"></p>
+  </div>
   <div id="runs" class="pair" hidden>
     <button id="sequence" title="Simulate every fold from a flat sheet">Simulate sequence</button>
     <button id="simulate" title="Release only the current pose">Release pose</button>

@@ -10,6 +10,14 @@ The dashed line bisects the two points. The orange side rotates above the sheet 
 
 Play the entire guided sequence, or complete free folds to record a custom sequence. Scrub or step between creases. Back to editing restores your work. The speed menu adjusts playback without changing simulation steps.
 
+## Mesh resolution
+
+Use **Mesh resolution** to select Auto or 9, 13, 17, 21 or 25 vertices per side. The paper stays 30 cm wide. Auto preserves the original per-pattern grid choices. The setting applies to NeDO sequences and releases, including the crane and tent presets. The geometric editor is unchanged.
+
+Changing resolution reruns an active simulation. Pause first to compare the same frame across grids. The readout reports the actual grid, vertex and triangle counts. If a folded mesh intersects itself, the bench may try nearby sizes and display **Adjusted to**. Finer sampling costs more and can change crease alignment, contact and stiffness. It does not guarantee more accurate physics.
+
+Use the grid query parameter to share a starting resolution, for example [the crane base on a 21 by 21 grid](https://manthrax.github.io/nedo-webgpu/origami/?pattern=crane&grid=21).
+
 ## Simulate your folds
 
 In a WebGPU browser, choose **Simulate sequence** to start with a flat sheet. Kite base and Envelope run all their guided steps. Free fold runs your recorded folds and includes a pending crease at the current angle. The bench shows samples during computation, then plays the recording. Click a stage to jump to its first frame or use the step buttons to inspect individual frames.

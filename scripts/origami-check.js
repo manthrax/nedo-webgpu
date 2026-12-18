@@ -48,7 +48,7 @@ try{
     await page.click('#return')
   }
   async function checkSequence(label,folds){
-    if(label==='crane')await page.goto(root+'origami/?pattern=crane')
+    if(label==='crane')await page.goto(root+'origami/?pattern=crane&grid=21')
     else await page.click('#sequence')
     await page.waitForFunction(()=>document.querySelector('#stats').textContent||
       document.querySelector('#progress').textContent.includes('unavailable'),null,{timeout:60000})
@@ -59,6 +59,18 @@ try{
     assert.equal(await page.inputValue('#time'),'120')
     await seek(120*folds-15)
     await shot('sequence-'+label)
+    if(label==='crane'){
+      assert.match(await page.innerText('#meshInfo'),/441 vertices/)
+      await page.selectOption('#resolution','9')
+      await page.waitForFunction(()=>document.querySelector('#meshInfo').textContent.includes('81 vertices')&&document.querySelector('#stats').textContent.length>0)
+      assert.equal(await page.inputValue('#time'),String(120*folds-15))
+      assert.equal(await page.innerText('#play'),'Play')
+      assert.match(await page.innerText('#meshInfo'),/128 triangles/)
+      await shot('coarse-crane')
+    }
+    if(label==='envelope'){
+      assert.match(await page.innerText('#meshInfo'),/Adjusted to .*324 vertices/)
+    }
     await page.locator('#stages button').last().click()
     assert.equal(await page.inputValue('#time'),String(120*folds))
     console.log(label,folds,'guided stages followed by release',message)
@@ -88,7 +100,11 @@ try{
     }
     assert.equal(await page.innerText('#step'),'Pattern complete')
     await shot(pattern)
-    if(pattern==='envelope')await checkSequence(pattern,4)
+    if(pattern==='envelope'){
+      await page.selectOption('#resolution','21')
+      await checkSequence(pattern,4)
+      await page.selectOption('#resolution','0')
+    }
     await release(pattern)
     assert.equal(await page.innerText('#step'),'Pattern complete')
     await page.click('#undo')
@@ -114,6 +130,8 @@ try{
   assert.equal(await page.innerText('#count'),'1 FOLD')
   await checkSequence('free',1)
   await checkSequence('crane',6)
+  await page.selectOption('#pattern','free')
+  await page.selectOption('#resolution','0')
   for(const angle of [110,168]){
     await page.selectOption('#pattern','test'+angle)
     await page.waitForFunction(()=>document.querySelector('#stats').textContent.length>0,null,{timeout:20000})
