@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Cpath fill='%23ff8867' d='M2 15 18 20 34 2 27 27 13 32Z'/%3E%3C/svg%3E">
+<title>Origami bench</title>
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<header>
+  <svg width="36" height="36" viewBox="0 0 40 40" aria-hidden="true"><path fill="#ff8867" d="M2 15 18 20 34 2 27 27 13 32Z"/><path fill="#ffceaa" d="M18 20 27 27 13 32Z"/><path fill="#da5339" d="M18 20 13 32 10 18Z"/></svg>
+  <h1>Origami bench</h1><small>EXPERIMENT</small><a href="../">← Gallery</a>
+</header>
+<main>
+<section id="view" aria-label="Paper preview">
+  <div class="tools"><button id="top">Top view</button><button id="home">Reset view</button></div>
+  <div id="hint">Drag to orbit · Scroll to zoom</div>
+</section>
+<aside>
+  <label for="pattern">Pattern</label>
+  <select id="pattern"><option value="kite">Kite base</option><option value="envelope">Envelope</option><option value="free">Free fold</option></select>
+  <div class="row"><b id="step"></b><span id="count"></span></div>
+  <div id="message" role="status"></div>
+  <svg id="plan" viewBox="-120 -120 240 240" aria-label="Fold map. Drag from a point on the paper to its destination."></svg>
+  <p>Drag across the map to bring one point to another. All layers on that side fold together.</p>
+  <div class="pair"><button id="valley">Valley ↑</button><button id="mountain">Mountain ↓</button></div>
+  <div class="row"><label for="angle">Fold angle</label><output for="angle" id="degrees"></output></div>
+  <input id="angle" type="range" min="0" max="180" value="62">
+  <button id="apply">Complete fold</button>
+  <div class="pair"><button id="undo">Undo</button><button id="redo">Redo</button><button id="reset">Start over</button></div>
+</aside>
+</main>
+<script type="module" src="./main.js"></script>
+</body></html>

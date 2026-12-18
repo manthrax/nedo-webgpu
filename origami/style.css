@@ -1,0 +1,37 @@
+*{box-sizing:border-box}
+:root{font:15px 'Segoe UI',sans-serif;background:#101b25;color:#eef4f8;color-scheme:dark;--accent:#ff987a}
+body,h1,p{margin:0}
+header,.row,.pair,.tools{display:flex;align-items:center;gap:9px}
+header{padding:0 26px;height:66px;border-bottom:1px solid #2b3a46}
+h1{font-size:21px;letter-spacing:-.7px}
+small,#count{font:11px monospace;letter-spacing:1px;color:var(--accent)}
+small{margin-left:10px}
+a{margin-left:auto;text-decoration:none;color:#b2cad7;font-size:14px}
+main{display:grid;grid-template-columns:1fr 340px}
+#view{position:sticky;top:0;height:calc(100dvh - 66px);min-width:0;background:radial-gradient(ellipse,#284252,#0b151f);overflow:hidden}
+canvas{display:block;cursor:grab}
+canvas:active{cursor:grabbing}
+.tools,#hint{position:absolute;left:22px;top:20px}
+#hint{top:auto;bottom:22px;color:#b4c9d6;font-size:13px;pointer-events:none}
+aside{padding:20px 24px;border-left:1px solid #2b3a46;display:flex;flex-direction:column;gap:11px}
+label{font-size:13px;color:#b5c6d1}
+button,select{font-family:inherit;font-size:14px;color:inherit;cursor:pointer;border:1px solid #395263;background:#182835;border-radius:8px;padding:10px}
+button{flex:1;white-space:nowrap}
+button:hover:enabled,a:hover{color:white;border-color:#fff}
+button:disabled{opacity:.45;cursor:default}
+button[aria-pressed=true]{border-color:var(--accent);color:var(--accent);background:#37292a}
+#apply{background:var(--accent);color:#231512;font-weight:700;flex:none}
+#apply:hover:enabled{background:#ffb49c;color:#231512}
+.row{justify-content:space-between;margin-top:5px}
+output{color:var(--accent);font-variant-numeric:tabular-nums}
+#plan{background:#0b151e;border-radius:10px;width:100%;height:clamp(150px,25vh,270px);cursor:crosshair;touch-action:none}
+#message{font-size:14px}
+p{color:#9cb3c1;font-size:13px;line-height:1.45}
+input{width:100%;margin:0;accent-color:var(--accent)}
+@media(max-width:760px){
+header{height:52px;padding:0 12px}small{display:none}h1{font-size:18px}
+main{display:block}#view{height:39dvh;z-index:1}
+aside{padding:14px 18px;gap:8px}#plan{height:150px}
+.tools{left:10px;top:8px}.tools button{font-size:12px;padding:6px}
+#hint{font-size:11px;bottom:8px;left:12px}
+}

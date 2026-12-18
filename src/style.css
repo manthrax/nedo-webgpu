@@ -148,3 +148,7 @@ body.extra #chart{height:54px}
 .landing #about{margin-left:auto}
 .landing main{display:block;width:min(1040px,94vw);height:auto;margin:24px auto}
 @media(min-width:951px) and (max-height:850px){.landing main{margin:12px auto}}
+
+#collection .bench{margin-left:auto;color:var(--mint);border:1px solid #395856;border-radius:7px;padding:7px 11px;font-size:13px}
+#collection form{margin-left:10px}
+@media(max-width:500px){#collection h2{font-size:18px}#collection .bench{font-size:12px;padding:6px}#collection form{margin-left:3px}}
