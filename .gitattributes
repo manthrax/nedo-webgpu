@@ -1,0 +1,5 @@
+* text=auto
+*.bin binary
+*.png binary
+*.wgsl text eol=lf
+*.yml text eol=lf

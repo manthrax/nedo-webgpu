@@ -1,0 +1,145 @@
+import source from './solver.wgsl?raw'
+import offsets from './offsets.json'
+import clothSource from './cloth.wgsl?raw'
+import beamSource from './beam.wgsl?raw'
+import contactSource from './contact.wgsl?raw'
+import {sheet,origin,radius,layered} from './cloth.js'
+import beam from './beam.json'
+
+// Store each input channel's output weights contiguously. The 96 lanes of a
+// workgroup can then read consecutive floats for every dense multiply.
+function packWeights(weights){
+  const packed=weights.slice()
+  for(const [name,start] of Object.entries(offsets)){
+    if(!name.endsWith('.weight'))continue
+    const bias=offsets[name.replace('.weight','.bias')]
+    if(name.includes('norm'))continue // LayerNorm
+    const width=name==='input_encoder.0.weight'?9:name==='blocks.0.mlp.2.weight'?384:96
+    const outputs=(bias-start)/width
+    for(let i=0;i<width;i++)for(let k=0;k<outputs;k++)
+      packed[start+i*outputs+k]=weights[start+k*width+i]
+  }
+  return packed
+}
+
+export async function createSolver(kind='beam') {
+  const cloth=kind==='cloth'
+  const model=cloth?sheet:beam
+  const n=model.rest.length
+  const adapter = await navigator.gpu?.requestAdapter({powerPreference:'high-performance'})
+  if(!adapter) throw Error('WebGPU unavailable. Use Chrome or Edge with hardware acceleration on localhost or HTTPS.')
+  const device = await adapter.requestDevice()
+  let failure
+  device.lost.then(info=>failure=Error(info.message || 'GPU device lost'))
+  device.onuncapturederror=e=>failure=e.error
+  device.pushErrorScope('validation')
+  const links=Array(3*n)
+  model.graph.forEach((neighbors,i)=>{
+    links[3*i]=links.length
+    links[3*i+1]=links.push(...model.incident[i])
+    links[3*i+2]=links.push(...neighbors)
+  })
+  const topology=links.length
+  const faces=cloth?sheet.faces.length:0, edges=cloth?sheet.segments.length:0
+  const vertexTiles=Math.ceil(n/16),faceTiles=Math.ceil(faces/16),edgeTiles=Math.ceil(edges/16)
+  // For the 21x21 sheet, direct tests cost about as much as building tiles.
+  const tiled=n>441
+  const tileCount=tiled?vertexTiles+faceTiles+edgeTiles:0
+  if(cloth){
+    for(const [a,b,c] of sheet.faces)links.push(a,b,c)
+    for(const [a,b] of sheet.segments)links.push(a,b)
+  }
+  const code=source.trim()
+    .replace('// MATERIAL',()=>cloth?clothSource+'\n'+contactSource:beamSource)
+    .replaceAll('PAIR_GROUP_SIZE',tiled?'8':'16')
+    .replace('USE_TILES',String(tiled))
+    .replace('TOPOLOGY_OFFSET',topology+'u')
+    .replace('FACE_COUNT',faces+'u').replace('EDGE_COUNT',edges+'u')
+    .replace('NODE_COUNT',n+'u').replace('PIN_COUNT',cloth?'0u':'9u')
+    .replace(/\$([\w.]+)/g,(_,name)=>offsets[name]+'u')
+  const module=device.createShaderModule({code})
+  const errors=(await module.getCompilationInfo()).messages.filter(m=>m.type==='error')
+  if(errors.length) throw Error(errors.map(m=>m.lineNum+' '+m.message).join('\n'))
+  const weights = new Float32Array(await (await fetch('./nedo.bin')).arrayBuffer())
+  if(weights.length!==offsets['scale_head.2.bias']+3) throw Error('Invalid checkpoint size')
+  const initial=new Float32Array(n*228)
+
+  const U=GPUBufferUsage
+  const buffer=(data,usage=U.STORAGE)=>{
+    const b=device.createBuffer({size:data.byteLength,usage:usage|U.COPY_DST})
+    device.queue.writeBuffer(b,0,data)
+    return b
+  }
+  const size=n*16
+  const buffers=[buffer(initial),buffer(packWeights(weights)),buffer(new Float32Array(model.elements.flat())),
+    buffer(new Uint32Array(links)),buffer(new Float32Array(4)),
+    buffer(new Float32Array(n*4),U.STORAGE|U.COPY_SRC),buffer(new Float32Array(16),U.UNIFORM)]
+  if(cloth){
+    // Two aligned vec3s per box, one atomic count plus 48 aligned pairs per vertex.
+    buffers.push(device.createBuffer({size:(n+faces+edges+tileCount)*32,usage:U.STORAGE}),
+      device.createBuffer({size:n*(16+48*48),usage:U.STORAGE}))
+  }
+  const read=device.createBuffer({size,usage:U.COPY_DST|U.MAP_READ})
+  const bgLayout=device.createBindGroupLayout({entries:buffers.map((_,binding)=>({
+    binding,visibility:GPUShaderStage.COMPUTE,buffer:{type:['storage','read-only-storage','read-only-storage','read-only-storage','storage','storage','uniform','storage','storage'][binding]}
+  }))})
+  const group=device.createBindGroup({layout:bgLayout,entries:buffers.map((buffer,binding)=>({binding,resource:{buffer}}))})
+  const layout=device.createPipelineLayout({bindGroupLayouts:[bgLayout]})
+  const pipelines={}
+  const stages=['predict','gradient','gradientRms','encode','blockNet','scaleNet','update','finish']
+  if(cloth)stages.push('bounds','tileBounds','vertexFace','edgeEdge','separate','applySeparation')
+  await Promise.all(stages.map(async entryPoint=>{
+    pipelines[entryPoint]=await device.createComputePipelineAsync({layout,compute:{module,entryPoint}})
+  }))
+  const error=await device.popErrorScope()
+  if(error) throw error
+  function reset(positions=model.rest){
+    positions.forEach((x,i)=>initial.set(x,228*i))
+    device.queue.writeBuffer(buffers[0],0,initial)
+    device.queue.writeBuffer(buffers[4],0,new Float32Array(3).fill(Math.log(1e-4)))
+  }
+  reset()
+  async function step({gravity=9.81,damping=cloth?1.6:8,ratio=cloth?1:100,kick=0,iterations=15,center=origin,motion=[0,0,0],friction=.6,selfCollision=cloth}={},count=1){
+    if(failure) throw failure
+    device.queue.writeBuffer(buffers[6],0,new Float32Array([gravity,damping,ratio,kick,...center,friction,...motion,radius,Number(selfCollision)]))
+    const encoder=device.createCommandEncoder()
+    const pass=encoder.beginComputePass()
+    pass.setBindGroup(0,group)
+    function run(name,groups=Math.ceil(n/64),rows=1){
+      pass.setPipeline(pipelines[name])
+      pass.dispatchWorkgroups(groups,rows)
+    }
+    for(let t=0;t<count;t++){
+      run('predict')
+      if(cloth&&selfCollision){
+        run('bounds',Math.ceil((n+faces+edges)/64))
+        if(tiled)run('tileBounds',Math.ceil(tileCount/64))
+        run('vertexFace',vertexTiles,faceTiles)
+        run('edgeEdge',edgeTiles,edgeTiles)
+      }
+      for(let k=0;k<iterations;k++){
+        run('gradient')
+        run('gradientRms',1)
+        run('encode',n)
+        run('blockNet',n)
+        run('scaleNet',1)
+        run('update')
+      }
+      if(cloth&&selfCollision)for(let iter=0;iter<(layered?6:3);iter++){
+        run('separate')
+        run('applySeparation')
+      }
+      run('finish')
+    }
+    pass.end()
+    encoder.copyBufferToBuffer(buffers[5],0,read,0,size)
+    device.queue.submit([encoder.finish()])
+    await read.mapAsync(GPUMapMode.READ)
+    const result=new Float32Array(read.getMappedRange().slice(0))
+    read.unmap()
+    if(failure) throw failure
+    if(!result.every(x=>Number.isFinite(x)&&Math.abs(x)<3)) throw Error('Simulation diverged. Restart the scene.')
+    return result
+  }
+  return {step,reset,adapter:adapter.info.description||adapter.info.vendor}
+}

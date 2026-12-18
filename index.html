@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NeDO · Physics lab</title><link rel="icon" href="./icon.svg">
+<meta name="description" content="Run neural cloth and soft-body simulations in your browser with WebGPU and Three.js.">
+<meta property="og:title" content="NeDO Physics Lab">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://manthrax.github.io/nedo-webgpu/">
+<meta property="og:description" content="Drop layered cloth, move a sphere and bend a beam with a pretrained neural optimizer running on your GPU.">
+<meta property="og:image" content="https://manthrax.github.io/nedo-webgpu/preview.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Three simulated fabric layers in orange, gold and blue draped over a sphere.">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="/src/style.css">
+</head><body>
+<header><svg width="33" height="34" viewBox="0 0 34 34" fill="none" stroke="currentColor" stroke-width="2.3"><path d="M2 10 17 2 32 10 17 18Z M2 16 17 24 32 16 M2 22 17 30 32 22"/></svg>
+<strong>NeDO</strong><span>Neural Deformable Optimizer</span>
+<nav aria-label="Scene"><a id="cloth" href="?scene=cloth">Cloth</a><a id="layers" href="?scene=layers">Layers</a><a id="beam" href="?scene=beam">Beam</a></nav>
+<small id="status">Starting GPU</small><button id="about" aria-haspopup="dialog" aria-label="About NeDO" title="About NeDO">i</button><a href="https://github.com/manthrax/nedo-webgpu" target="_blank" rel="noopener">GitHub ↗</a></header>
+<dialog id="credits" aria-labelledby="credits-title">
+<form method="dialog"><button aria-label="Close">&times;</button></form>
+<h2 id="credits-title">About NeDO Physics Lab</h2>
+<p>This independent browser port uses the Neural Deformable Optimizer developed by Jingyu Zhou, Chenyang Zhou, Junjie Cao, Miles Macklin and Anka He Chen.</p>
+<p>WebGPU runs the pretrained network and physics solver on your device. Three.js renders the results with WebGL2. Use a browser with hardware acceleration enabled.</p>
+<p><a href="https://zhoujingyu.com/nedo/">Research project</a> &middot; <a href="https://zhoujingyu.com/nedo.pdf">Paper</a> &middot; <a href="https://github.com/zhojyu/nedo">Original code</a></p>
+<p><a href="https://github.com/manthrax/nedo-webgpu">Browser source</a> &middot; <a href="./NeDO-LICENSE.txt">NeDO license</a> &middot; <a href="./Three-LICENSE.txt">Three.js license</a></p>
+</dialog>
+<main><section id="view">
+<div class="title"><small>VOLUMETRIC ELASTICITY</small><h1>Cantilever beam</h1>
+<div class="legend"><i></i>Soft band <i></i>Stiff band</div>
+<div id="visibility" role="group" aria-label="Visible fabric layers" hidden></div>
+<div id="drops" hidden role="group" aria-label="Starting shape">
+<button id="flat">Flat drop</button><button id="fold">Folded drop</button>
+</div></div>
+<button id="home" title="Reset camera" aria-label="Reset camera"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 9V3H9 M15 3H21V9 M21 15V21H15 M9 21H3V15 M8 12H16 M12 8V16"/></svg></button>
+<div id="tip">FREE END</div><div id="error" hidden role="alert"></div>
+<div class="hint">Drag to orbit &nbsp; · &nbsp; Scroll to zoom</div>
+<footer><button id="play" aria-label="Pause" title="Pause">Ⅱ</button><button id="step" title="Single step" aria-label="Single step">▸│</button><button id="restart" title="Restart" aria-label="Restart">↺</button>
+<output id="clock">0.000 s</output><button id="kick">→ &nbsp; Apply impulse</button></footer>
+</section>
+<aside>
+<div class="row"><h2>Parameters</h2><button id="defaults">Restore defaults</button></div>
+<div id="meshOptions" hidden>
+<label>Resolution<select id="grid" title="Changing resolution restarts the scene">
+<option value="21">21 &#215; 21</option><option value="31">31 &#215; 31</option><option value="41">41 &#215; 41</option>
+</select></label>
+<label>Self-collision<input id="self" type="checkbox" checked></label>
+</div>
+<div id="sliders"></div>
+<div class="display">
+<h2>Display</h2>
+<label>Surface mesh<input id="wire" type="checkbox" checked></label>
+<label>Rest position<input id="rest" type="checkbox" checked></label>
+<label id="contactLabel" hidden><span>Contact points <output id="contactCount">0</output></span><input id="markers" type="checkbox"></label>
+</div>
+<div class="plot"><div class="row"><span id="measure">Tip deflection</span> <output id="deflection">0.0 mm</output></div>
+<canvas width="600" height="158" id="chart"></canvas>
+<div class="row"><span>−2 s</span><span>Now</span></div></div>
+<div class="metrics"><div>Vertices<b>153</b></div><div>Tetrahedra<b>384</b></div><div>Step size<b>8.33 ms</b></div></div>
+</aside></main>
+<script type="module" src="/src/main.js"></script></body></html>
