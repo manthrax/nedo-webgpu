@@ -6,6 +6,14 @@ Select Kite base or Envelope and use the angle slider to preview the highlighted
 
 The dashed line bisects the two points. The orange side rotates above the sheet for valley folds and below it for mountain folds. Orbit the 3D preview to inspect either side. NeDO uses Y up. The preview maps its coordinates to (x, -z, y) so that Z is up. Undo restores the flat stack before the last fold.
 
+## Origami gallery
+
+[Browse all ten models](https://manthrax.github.io/nedo-webgpu/origami/?pattern=gallery) or click **Browse origami** beside the pattern selector. The previews show the held poses from the default WebGPU simulations. Each card opens a shareable link. Choose **Mesh** to inspect edge deformation, then **Release** to watch the guides switch off.
+
+Alongside the crane and corner box, eight three-stage studies explore the silhouette of a paper airplane, butterfly, sailboat, frog, waterbomb and lotus, plus Miura-ori and a Kresling cylinder. They use prescribed shapes that can stretch the sheet substantially. The frog has no jumping actuator, the waterbomb has no internal pressure and the cylinder has an open seam. The eight studies use extra damping for the first 0.1 seconds of release to reduce recoil. Use Auto for the tested paths. Other resolutions may stop early when the crossing check detects a problem.
+
+The three-stage guides live in models.js. Each pose receives the original square coordinates and three successive fold amounts. The sequence runner maps the resulting surface to NeDO coordinates and evolves the connected sheet through the entire recording.
+
 ## Playback
 
 Play the entire guided sequence, or complete free folds to record a custom sequence. Scrub or step between creases. Back to editing restores your work. The speed menu adjusts playback without changing simulation steps.
@@ -14,7 +22,7 @@ Play the entire guided sequence, or complete free folds to record a custom seque
 
 Use **Mesh resolution** to select Auto or 9, 13, 17, 21 or 25 vertices per side. The paper stays 30 cm wide. Auto preserves the original per-pattern grid choices. The setting applies to NeDO sequences and releases, including the crane and tent presets. The geometric editor is unchanged.
 
-The crane and corner box also offer 33, 41, 49, 61 and 81 vertices per side. The [81 by 81 crane](https://manthrax.github.io/nedo-webgpu/origami/?pattern=crane&grid=81) has 12,800 triangles and uses about 174 MiB for the recording alone. Allow a minute or more depending on hardware. Above 25, the solver scales the contact gap and search radius in proportion to the grid spacing and increases guide strength with the inverse square of that spacing. These are experimental settings. At 81 the contact gap is 0.75 mm.
+All ten gallery models also offer 33, 41, 49, 61 and 81 vertices per side. The [81 by 81 crane](https://manthrax.github.io/nedo-webgpu/origami/?pattern=crane&grid=81) has 12,800 triangles and uses about 174 MiB for the recording alone. Allow a minute or more depending on hardware. Above 25, the solver scales the contact gap and search radius in proportion to the grid spacing and increases guide strength with the inverse square of that spacing. These are experimental settings. At 81 the contact gap is 0.75 mm.
 
 Changing resolution reruns an active simulation. Pause first to compare the same frame across grids. The readout reports the actual grid, vertex and triangle counts. If a folded mesh intersects itself, the bench may try nearby sizes and display **Adjusted to**. Finer sampling costs more and can change crease alignment, contact and stiffness. It does not guarantee more accurate physics.
 
@@ -58,7 +66,7 @@ These two presets use a 7 mm contact separation. They do not establish long-term
 
 ## Geometric editor
 
-The guided and free folds use a geometric model with rigid panels. It runs without WebGPU or NeDO. All layers on one side of a straight crease move together. The editor does not run a force solver or check collisions while you fold. Gaps between faces are for display only. A pattern can request a physically impossible fold. The crane and corner box run separately from this editor.
+The guided and free folds use a geometric model with rigid panels. It runs without WebGPU or NeDO. All layers on one side of a straight crease move together. The editor does not run a force solver or check collisions while you fold. Gaps between faces are for display only. A pattern can request a physically impossible fold. The gallery models run separately from this editor.
 
 ## Extracting this project
 

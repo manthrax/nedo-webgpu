@@ -1,3 +1,4 @@
+import {models} from './models.js'
 import {createPlayer} from './player.js'
 import {square,fold,area,patterns,crease,split} from './paper.js'
 import {createView} from './view.js'
@@ -239,10 +240,30 @@ function display(t){
 // The parent project supplies the optional WebGPU experiment.
 const loadSequence=typeof __PAPER_PHYSICS__!=='undefined'&&import.meta.glob('../src/paper-sequence.js')['../src/paper-sequence.js']
 const loadTest=typeof __PAPER_PHYSICS__!=='undefined'&&import.meta.glob('../src/paper-test.js')['../src/paper-test.js']
-const presets=new Map([['testCrane','crane'],['testBox','box']])
+const presets=new Map()
 if(loadTest){
-  $('pattern').add(new Option('NeDO · Paper crane','testCrane'))
-  $('pattern').add(new Option('NeDO \u00b7 Corner box','testBox'))
+  const gallery=$('collection')
+  $('browse').hidden=false
+  $('browse').onclick=()=>{player.pause();gallery.showModal()}
+  $('close').onclick=()=>gallery.close()
+  const previews=import.meta.glob('./previews/*.jpg',{eager:true,query:'?url',import:'default'})
+  for(const [name,model] of Object.entries(models)){
+    const key='test'+name[0].toUpperCase()+name.slice(1)
+    presets.set(key,name)
+    $('pattern').add(new Option('NeDO \u00b7 '+model.title,key))
+    const link=document.createElement('a')
+    link.href='?pattern='+name
+    const img=new Image()
+    img.alt=''
+    img.src=previews['./previews/'+name+'.jpg']??'data:,'
+    const caption=document.createElement('span')
+    caption.textContent=model.title
+    const count=document.createElement('small')
+    count.textContent=(model.stages?.length??(name==='crane'?13:5))+' stages'
+    caption.append(count)
+    link.append(img,caption)
+    $('cards').append(link)
+  }
   $('pattern').add(new Option('NeDO · Tent release','test110'))
   $('pattern').add(new Option('NeDO · Tight fold','test168'))
 }
@@ -331,9 +352,8 @@ async function runTest(angle,full=false,cursor=null){
   $('stages').replaceChildren()
   $('stages').hidden=true
   const objectName=typeof angle==='string'?angle:null
-  $('description').textContent=angle==='box'?
-    'Raise the walls together, then wrap each corner flap. Release the finished box to test it under gravity.':angle==='crane'?
-    'One guided sheet. The later folds stretch the mesh. Playback pauses at the crane. Release tests it under gravity.':full?
+  $('description').textContent=objectName?(models[angle].description??
+    'Guided shape study. The sheet can stretch and compress. Release tests the held shape under gravity.'):full?
     'Spring forces guide one sheet through each fold. The guides then release it under gravity. Cyan dots mark self-contact.':releaseDescription
   job=new AbortController()
   const {signal}=job
@@ -361,7 +381,7 @@ async function runTest(angle,full=false,cursor=null){
     if(result.labels){
       $('progress').textContent=result.warning??'NeDO · 120 steps/s'
       $('stages').hidden=false
-      for(const [i,label] of [...result.labels,objectName?'Finished '+objectName:'Release'].entries()){
+      for(const [i,label] of [...result.labels,objectName?'Finished '+(models[objectName].stages?models[objectName].title:objectName):'Release'].entries()){
         const button=document.createElement('button')
         button.textContent=(i+1)+'  '+label
         const start=i*result.duration
@@ -371,7 +391,7 @@ async function runTest(angle,full=false,cursor=null){
       }
     }
     if(result.frames.length<2)throw Error(result.warning??'Could not start the sequence.')
-    result.objectName=objectName
+    result.objectName=objectName&&models[objectName].title
     player.configure(result.frames.length-1,'',0,1/120,1,result.objectName&&!result.warning?result.stop:null)
     player.seek(cursor??0)
     if(cursor===null)player.play()
@@ -384,3 +404,5 @@ async function runTest(angle,full=false,cursor=null){
 const initialPattern=new URLSearchParams(location.search).get('pattern')
 if(loadTest)for(const [key,name] of presets)if(name===initialPattern)$('pattern').value=key
 reset()
+
+if(loadTest&&initialPattern==='gallery')$('browse').click()

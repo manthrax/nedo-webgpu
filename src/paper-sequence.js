@@ -1,3 +1,4 @@
+import {models,modelPose} from '../origami/models.js'
 import {boxPose,boxStages} from './box.js'
 import {cranePose,stages} from './crane.js'
 import {Vector3} from 'three'
@@ -41,6 +42,7 @@ function basePose(cells,stage,t){
 }
 
 function target(steps,cells,stage,t){
+  if(typeof steps==='string'&&models[steps].pose)return modelPose(models[steps],cells,stage,t)
   if(steps==='box')return boxPose(cells,stage,t)
   if(steps==='crane'&&stage>=6)return cranePose(cells,stage,t)
   if(steps==='crane')return basePose(cells,stage,t)
@@ -50,10 +52,10 @@ function target(steps,cells,stage,t){
 
 export async function sequence(steps,signal,progress,requested=0){
   const crane=steps==='crane'
-  const preset=crane||steps==='box'
-  const labels=crane?stages:steps==='box'?boxStages:steps.map((step,i)=>step.label||'Fold '+(i+1))
+  const preset=typeof steps==='string'
+  const labels=crane?stages:steps==='box'?boxStages:preset?models[steps].stages:steps.map((step,i)=>step.label||'Fold '+(i+1))
   let sheet,cells
-  for(const size of preset?[requested||(crane?12:16)]:meshCandidates(requested,[16,17,15,14,18,13,20])){
+  for(const size of preset?[requested||(crane?12:steps==='kresling'?24:16)]:meshCandidates(requested,[16,17,15,14,18,13,20])){
     sheet=foldedSheet(preset?[]:steps,size,false,preset)
     if(preset||!crossingTest(sheet)(new Float32Array(sheet.rest.flatMap(p=>[...p,0])))){
       cells=size
@@ -89,9 +91,12 @@ export async function sequence(steps,signal,progress,requested=0){
       }
       // Compliant guides act as an external force. No node is pinned or
       // reset between folds. Retain the last rest angles on release.
-      const guide=crane&&i>duration*8?125000:30000
+      const guide=preset&&models[steps].pose ? models[steps].guide??240000 :
+        crane&&i>duration*8 ? 125000 : 30000
+      // Dissipate the initial recoil from highly strained shape guides.
+      const recoil=preset&&models[steps].pose&&!guided&&i<=stop+12
       const frame=await solver.step({targets,hinges:guided?hinges:null,
-        motion:[guided?guide*density*density:0,0,0],damping:guided?14:5,ratio:45,friction:.8,selfCollision:true})
+        motion:[guided?guide*density*density:0,0,0],damping:guided?14:recoil?125:5,ratio:45,friction:.8,selfCollision:true})
       if(check(frame)){
         warning='Stopped before a detected crossing at step '+i+'.'
         break

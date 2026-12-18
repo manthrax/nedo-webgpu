@@ -28,7 +28,7 @@
   <div id="hint">Drag to orbit · Scroll to zoom</div>
 </section>
 <aside>
-  <label for="pattern">Pattern</label>
+  <div class="row"><label for="pattern">Pattern</label><button id="browse" hidden>Browse origami</button></div>
   <select id="pattern"><option value="kite">Kite base</option><option value="envelope">Envelope</option><option value="free">Free fold</option></select>
   <div id="meshControls" hidden>
     <div class="row">
@@ -65,5 +65,10 @@
   </div>
 </aside>
 </main>
+<dialog id="collection" aria-labelledby="galleryTitle">
+  <div class="row"><h2 id="galleryTitle">Origami gallery</h2><button id="close">Close</button></div>
+  <p>Choose a guided WebGPU simulation. Each starts with one square of paper. The shapes can stretch during folding.</p>
+  <div id="cards"></div>
+</dialog>
 <script type="module" src="./main.js"></script>
 </body></html>

@@ -93,6 +93,15 @@ try{
     console.log(label,folds,'guided stages followed by release',message)
     if(!preset)await page.click('#return')
   }
+  await page.click('#browse')
+  assert.equal(await page.locator('#cards a').count(),10)
+  assert(await page.evaluate(async()=>{
+    const cards=[...document.querySelectorAll('#cards img')]
+    await Promise.all(cards.map(img=>img.decode()))
+    return cards.every(img=>img.naturalWidth>0)
+  }))
+  await shot('collection')
+  await page.keyboard.press('Escape')
   await shot('origami')
   await checkSequence('kite',3)
   await release('preview')
@@ -168,6 +177,12 @@ try{
   await page.click('#top')
   await shot('bench-mobile')
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+  await page.click('#browse')
+  await shot('collection-mobile')
+  assert(await page.locator('#collection').evaluate(el=>el.scrollWidth<=el.clientWidth))
+  await page.click('#cards a[href="?pattern=miura"]')
+  await page.waitForSelector('#stages button')
+  assert.equal(await page.getAttribute('#time','max'),'540')
   await page.click('header a')
   await page.waitForSelector('#scenes a')
   assert.deepEqual(errors,[])

@@ -1,3 +1,4 @@
+import {models} from './models.js'
 import * as T from 'three'
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js'
 import {rotate,split} from './paper.js'
@@ -20,12 +21,13 @@ export function createView(host){
   function setPreset(value){
     if(preset===value)return
     preset=value
+    if(value)facets[0].color.set(models[value].color)
     reset()
   }
   function reset(top=false){
     const crane=preset==='crane'
-    orbit.target.set(0,0,crane ? .48 : preset==='box' ? .28 : 0)
-    camera.position.set(...(top?[0,-.001,5]:crane?[3.6,-5,3.2]:[2,-4,4.6]))
+    orbit.target.set(0,0,crane ? .48 : preset==='lotus' ? .64 : preset ? .38 : 0)
+    camera.position.set(...(top?[0,-.001,5]:crane?[3.6,-5,3.2]:preset==='sailboat'?[1,-5,2]:preset==='butterfly'||preset==='frog'?[0,-2,5]:[2,-4,4.6]))
     camera.zoom=preset?1.12:1
     camera.updateProjectionMatrix()
     orbit.update()
