@@ -1,3 +1,4 @@
+import {cranePose,stages} from './crane.js'
 import {Vector3} from 'three'
 import {foldedSheet,meshCandidates} from './folded-sheet.js'
 import {crossingTest} from './paper-contact.js'
@@ -6,8 +7,6 @@ import {dihedral} from './paper-test.js'
 
 const duration=120
 const ease=t=>.5-.5*Math.cos(Math.PI*t)
-const stages=['First diagonal','Second diagonal','First centerline','Second centerline','Square base collapse','Lay the base flat']
-
 // The two outer quadrants are squares. The other two hinge inward along
 // the diagonals. Keep their corner rays at 45 degrees to both adjacent
 // midpoint rays, stopping short of the zero-thickness singularity.
@@ -41,6 +40,7 @@ function basePose(cells,stage,t){
 }
 
 function target(steps,cells,stage,t){
+  if(steps==='crane'&&stage>=6)return cranePose(cells,stage,t)
   if(steps==='crane')return basePose(cells,stage,t)
   const current={...steps[stage],degrees:steps[stage].degrees*ease(t)}
   return foldedSheet([...steps.slice(0,stage),current],cells,true)
@@ -85,8 +85,9 @@ export async function sequence(steps,signal,progress,requested=0){
       }
       // Compliant guides act as an external force. No node is pinned or
       // reset between folds. Retain the last rest angles on release.
+      const guide=crane&&i>duration*8?125000:30000
       const frame=await solver.step({targets,hinges:guided?hinges:null,
-        motion:[guided?30000:0,0,0],damping:guided?14:5,ratio:45,friction:.8,selfCollision:true})
+        motion:[guided?guide:0,0,0],damping:guided?14:5,ratio:45,friction:.8,selfCollision:true})
       if(check(frame)){
         warning='Stopped before a detected crossing at step '+i+'.'
         break

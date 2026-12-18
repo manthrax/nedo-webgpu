@@ -14,9 +14,16 @@ export function createView(host){
   camera.up.set(0,0,1)
   const render=()=>renderer.render(scene,camera)
   orbit.addEventListener('change',render)
+  let crane=false
+  function setCrane(value){
+    if(crane===value)return
+    crane=value
+    reset()
+  }
   function reset(top=false){
-    camera.position.set(...(top?[0,-.001,5]:[2,-4,4.6]))
-    camera.zoom=1
+    orbit.target.set(0,0,crane ? .48 : 0)
+    camera.position.set(...(top?[0,-.001,5]:crane?[3.6,-5,3.2]:[2,-4,4.6]))
+    camera.zoom=crane?1.12:1
     camera.updateProjectionMatrix()
     orbit.update()
     render()
@@ -90,7 +97,9 @@ export function createView(host){
     render()
   }
   const contacts=new T.PointsMaterial({color:0x63fff1,size:6,depthTest:false,transparent:true})
-  function simulation({faces,frames},index){
+  const facets=materials.map(m=>new T.MeshStandardMaterial({color:m.color,flatShading:true}))
+  const border=new T.LineBasicMaterial({color:0x84361e,opacity:.5,transparent:true})
+  function simulation({faces,frames},index,inspect=true){
     clear()
     const data=frames[index],points=[],hits=[]
     for(let k=0;k<data.length;k+=4){
@@ -105,14 +114,22 @@ export function createView(host){
     const back=g.clone()
     back.setIndex(ids.reverse())
     back.computeVertexNormals()
-    paper.add(new T.Mesh(g,materials[0]),new T.Mesh(back,materials[1]))
-    paper.add(new T.LineSegments(new T.WireframeGeometry(g),outline))
+    const palette=crane?facets:materials
+    paper.add(new T.Mesh(g,palette[0]),new T.Mesh(back,palette[1]))
+    if(inspect)paper.add(new T.LineSegments(new T.WireframeGeometry(g),outline))
+    else{
+      // Trace the four edges of the original square on the simulated sheet.
+      const w=Math.sqrt(points.length),edge=[]
+      for(let i=0;i<w-1;i++)edge.push(points[i],points[i+1],points[i*w],points[(i+1)*w],
+        points[w*(w-1)+i],points[w*(w-1)+i+1],points[w*(i+1)-1],points[w*(i+2)-1])
+      paper.add(new T.LineSegments(new T.BufferGeometry().setFromPoints(edge),border))
+    }
     const dots=new T.Points(new T.BufferGeometry().setFromPoints(hits),contacts)
     dots.renderOrder=2
-    if(hits.length)paper.add(dots)
+    if(inspect&&hits.length)paper.add(dots)
     else dots.geometry.dispose()
     render()
     return hits.length
   }
-  return {draw,reset,simulation}
+  return {draw,reset,simulation,setCrane}
 }

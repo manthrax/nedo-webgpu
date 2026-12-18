@@ -27,13 +27,19 @@ try{
     for(const [name,angle] of Object.entries({...cases,...sequences})){
       const run=name in sequences?sequence:simulate
       const {frames,faces,segments}=await run(angle,new AbortController().signal,()=>{})
-      const folds=run===simulate?0:name==='crane'?6:angle.length
+      const folds=run===simulate?0:name==='crane'?13:angle.length
       let maxJump=0
       for(let t=1;t<frames.length;t++){
         const a=frames[t-1],b=frames[t]
         for(let k=0;k<a.length;k+=4){
           maxJump=Math.max(maxJump,Math.hypot(a[k]-b[k],a[k+1]-b[k+1],a[k+2]-b[k+2]))
         }
+      }
+      if(name==='crane'){
+        // The original corners are now two wing tips, the beak and the tail.
+        const held=frames[folds*120],w=Math.sqrt(held.length/4)
+        if(held[2]-held[held.length-2]<.28||
+           held[4*w*(w-1)]-held[4*(w-1)]<.22)throw Error('Crane tips did not separate')
       }
       const plane=new Plane()
       const sheet={rest:Array.from({length:frames[0].length/4}),faces,segments}

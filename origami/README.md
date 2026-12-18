@@ -16,7 +16,7 @@ Use **Mesh resolution** to select Auto or 9, 13, 17, 21 or 25 vertices per side.
 
 Changing resolution reruns an active simulation. Pause first to compare the same frame across grids. The readout reports the actual grid, vertex and triangle counts. If a folded mesh intersects itself, the bench may try nearby sizes and display **Adjusted to**. Finer sampling costs more and can change crease alignment, contact and stiffness. It does not guarantee more accurate physics.
 
-Use the grid query parameter to share a starting resolution, for example [the crane base on a 21 by 21 grid](https://manthrax.github.io/nedo-webgpu/origami/?pattern=crane&grid=21).
+Use the grid query parameter to share a starting resolution, for example [the paper crane on a 21 by 21 grid](https://manthrax.github.io/nedo-webgpu/origami/?pattern=crane&grid=21).
 
 ## Simulate your folds
 
@@ -24,7 +24,13 @@ In a WebGPU browser, choose **Simulate sequence** to start with a flat sheet. Ki
 
 NeDO carries positions and velocities across the sequence. Every second of simulated folding has 120 steps. Each step updates preferred hinge angles and applies spring forces toward a prescribed shape at every vertex. These forces guide the fold without pinning vertices. Gravity, elastic forces and discrete self-contact act throughout. The guides switch off for the last 1.5 seconds, leaving the final preferred angles in place. This tests a specified fold path and does not plan one.
 
-[Crane precreases and base](https://manthrax.github.io/nedo-webgpu/origami/?pattern=crane) runs four fold-and-unfold motions, collapses the sheet toward a square base and lays it down before release. The base keeps a small opening for layer clearance. This experiment stops before the individual petal folds and inside reverse folds needed for a traditional crane.
+## Paper crane
+
+[Run the crane](https://manthrax.github.io/nedo-webgpu/origami/?pattern=crane). The first six stages form a square base. The next seven lift two petals, open the body, raise the tail and neck, turn the beak and spread the wings. Click **Finished crane** to jump to the held pose. Playback pauses there automatically. **Release** removes all guide forces for the final 1.5 seconds. Expect sagging or loss of shape.
+
+The solver uses one connected sheet throughout. The later steps approximate the folded silhouette with moving guide points on the same triangles. They allow significant stretching and compression instead of resolving the exact layer rearrangements of a traditional reverse fold. This is a visual experiment, not a validated paper folding method.
+
+Use **Mesh** to see triangles and self-contact markers. The RMS edge change measures how far simulated edge lengths deviate from their original flat lengths. The finished 13 by 13 mesh measured about 20% in a local test. Individual edges can change more. The crossing check does not test whether the material could be folded this way without stretching.
 
 ## Release a single pose
 
@@ -44,7 +50,7 @@ These two presets use a 7 mm contact separation. They do not establish long-term
 
 ## Geometric editor
 
-The guided and free folds use a geometric model with rigid panels. It runs without WebGPU or NeDO. All layers on one side of a straight crease move together. The editor does not run a force solver or check collisions while you fold. Gaps between faces are for display only. A pattern can request a physically impossible fold. Reverse folds and the full crane sequence are outside this prototype.
+The guided and free folds use a geometric model with rigid panels. It runs without WebGPU or NeDO. All layers on one side of a straight crease move together. The editor does not run a force solver or check collisions while you fold. Gaps between faces are for display only. A pattern can request a physically impossible fold. The dedicated crane sequence runs separately from this editor.
 
 ## Extracting this project
 

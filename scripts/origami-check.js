@@ -73,6 +73,19 @@ try{
     }
     await page.locator('#stages button').last().click()
     assert.equal(await page.inputValue('#time'),String(120*folds))
+    if(label==='crane'){
+      assert.equal(await page.innerText('#play'),'Release')
+      await page.click('#inspect')
+      assert.match(await page.innerText('#stats'),/RMS edge change/)
+      await shot('inspected')
+      await page.click('#inspect')
+      await seek(120*folds-24)
+      await page.click('#play')
+      await page.waitForFunction(()=>document.querySelector('#play').textContent==='Release')
+      assert.equal(await page.inputValue('#time'),String(120*folds))
+      await page.click('#play')
+      await page.waitForFunction(()=>document.querySelector('#play').textContent==='Replay')
+    }
     console.log(label,folds,'guided stages followed by release',message)
     if(label!=='crane')await page.click('#return')
   }
@@ -129,7 +142,7 @@ try{
   await page.click('#edit')
   assert.equal(await page.innerText('#count'),'1 FOLD')
   await checkSequence('free',1)
-  await checkSequence('crane',6)
+  await checkSequence('crane',13)
   await page.selectOption('#pattern','free')
   await page.selectOption('#resolution','0')
   for(const angle of [110,168]){

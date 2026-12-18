@@ -64,6 +64,11 @@ function reset(){
   $('edit').hidden=true
   $('editor').inert=false
   const test=$('pattern').value.startsWith('test')
+  const crane=$('pattern').value==='testCrane'
+  view.setCrane(crane)
+  $('inspect').hidden=!crane
+  $('inspect').setAttribute('aria-pressed','false')
+  $('stages').classList.toggle('crane',crane)
   $('editor').hidden=test
   $('physics').hidden=!test
   $('runs').hidden=!loadTest||test
@@ -171,10 +176,15 @@ function configureTimeline(busy){
   player.configure(busy?0:n,n?'Playback · '+n+(n===1?' fold':' folds'):'Complete a fold to replay',history.length)
 }
 
+const inspecting=()=>$('inspect').hidden||$('inspect').getAttribute('aria-pressed')==='true'
+$('inspect').onclick=()=>{
+  $('inspect').setAttribute('aria-pressed',String(!inspecting()))
+  if(simulation)display(Number($('time').value))
+}
 function display(t){
   if(simulation){
     const index=Math.round(t)
-    const hits=view.simulation(simulation,index)
+    const hits=view.simulation(simulation,index,inspecting())
     const frame=simulation.frames[index]
     if(simulation.labels){
       const current=Math.min(simulation.labels.length,Math.floor(index/simulation.duration))
@@ -185,6 +195,18 @@ function display(t){
     if(simulation.custom){
       const height=Math.max(...frame.filter((_,i)=>i%4===1))
       $('stats').textContent='Peak height '+Math.round(height*1000)+' mm · '+hits+' contact vertices'
+      if(simulation.crane){
+        if(inspecting()){
+          const length=(f,i,j)=>Math.hypot(f[4*i]-f[4*j],f[4*i+1]-f[4*j+1],f[4*i+2]-f[4*j+2])
+          const sum=simulation.segments.reduce((total,[a,b])=>{
+            const change=length(frame,a,b)/length(simulation.frames[0],a,b)-1
+            return total+change*change
+          },0)
+          $('stats').textContent='RMS edge change '+(100*Math.sqrt(sum/simulation.segments.length)).toFixed(1)+'% · '+hits+' contact vertices'
+        }
+        const stage=simulation.labels[Math.floor(index/simulation.duration)]
+        return (stage??(index===simulation.stop?'Completed crane':'Gravity test'))+'  /  '+(index/120).toFixed(2)+' s'
+      }
       return (index/120).toFixed(2)+' s / '+((simulation.frames.length-1)/120).toFixed(2)+' s'
     }
     const mm=Math.round(frame[simulation.center*4+1]*1000)
@@ -212,7 +234,7 @@ function display(t){
 const loadSequence=typeof __PAPER_PHYSICS__!=='undefined'&&import.meta.glob('../src/paper-sequence.js')['../src/paper-sequence.js']
 const loadTest=typeof __PAPER_PHYSICS__!=='undefined'&&import.meta.glob('../src/paper-test.js')['../src/paper-test.js']
 if(loadTest){
-  $('pattern').add(new Option('NeDO · Crane precreases & base','testCrane'))
+  $('pattern').add(new Option('NeDO · Paper crane','testCrane'))
   $('pattern').add(new Option('NeDO · Tent release','test110'))
   $('pattern').add(new Option('NeDO · Tight fold','test168'))
 }
@@ -294,8 +316,8 @@ async function runTest(angle,full=false,cursor=null){
   describeMesh()
   $('stages').replaceChildren()
   $('stages').hidden=true
-  $('description').textContent=full?
-    (angle==='crane'?'Four precreases, a square base with a small layer gap, then release. ':'')+
+  $('description').textContent=angle==='crane'?
+    'One guided sheet. The later folds stretch the mesh. Playback pauses at the crane. Release tests it under gravity.':full?
     'Spring forces guide one sheet through each fold. The guides then release it under gravity. Cyan dots mark self-contact.':releaseDescription
   job=new AbortController()
   const {signal}=job
@@ -308,7 +330,7 @@ async function runTest(angle,full=false,cursor=null){
     signal.throwIfAborted()
     const result=await simulate(angle,signal,(f,label,partial)=>{
       if(signal.aborted)return
-      if(partial)view.simulation(partial,partial.frames.length-1)
+      if(partial)view.simulation(partial,partial.frames.length-1,inspecting())
       $('progress').textContent=(label??'Simulating')+' '+Math.round(f*100)+'%'
     },cells)
     if(signal.aborted)return
@@ -323,7 +345,7 @@ async function runTest(angle,full=false,cursor=null){
     if(result.labels){
       $('progress').textContent=result.warning??'NeDO · 120 steps/s'
       $('stages').hidden=false
-      for(const [i,label] of [...result.labels,'Release'].entries()){
+      for(const [i,label] of [...result.labels,angle==='crane'?'Finished crane':'Release'].entries()){
         const button=document.createElement('button')
         button.textContent=(i+1)+'  '+label
         const start=i*result.duration
@@ -333,7 +355,8 @@ async function runTest(angle,full=false,cursor=null){
       }
     }
     if(result.frames.length<2)throw Error(result.warning??'Could not start the sequence.')
-    player.configure(result.frames.length-1,'',0,1/120,1)
+    result.crane=angle==='crane'
+    player.configure(result.frames.length-1,'',0,1/120,1,result.crane&&!result.warning?result.stop:null)
     player.seek(cursor??0)
     if(cursor===null)player.play()
   }catch(e){
