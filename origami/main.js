@@ -58,17 +58,23 @@ function suggest(){
 function reset(){
   job?.abort()
   activeRun=null
-  describeMesh()
   simulation=null
   player.pause()
   $('edit').hidden=true
   $('editor').inert=false
   const test=$('pattern').value.startsWith('test')
-  const crane=$('pattern').value==='testCrane'
-  view.setCrane(crane)
-  $('inspect').hidden=!crane
+  const preset=presets.get($('pattern').value)
+  view.setPreset(preset)
+  if(!preset&&Number(resolution.value)>25){
+    denseChoice=resolution.value
+    resolution.value='0'
+  }
+  dense.hidden=dense.disabled=!preset
+  if(preset&&denseChoice)resolution.value=denseChoice
+  describeMesh()
+  $('inspect').hidden=!preset
   $('inspect').setAttribute('aria-pressed','false')
-  $('stages').classList.toggle('crane',crane)
+  $('stages').classList.toggle('crane',preset==='crane')
   $('editor').hidden=test
   $('physics').hidden=!test
   $('runs').hidden=!loadTest||test
@@ -79,7 +85,7 @@ function reset(){
   history=[]
   future=[]
   if(test){
-    if($('pattern').value==='testCrane')runTest('crane',true)
+    if(preset)runTest(preset,true)
     else runTest(Number($('pattern').value.slice(4)))
     return
   }
@@ -195,7 +201,7 @@ function display(t){
     if(simulation.custom){
       const height=Math.max(...frame.filter((_,i)=>i%4===1))
       $('stats').textContent='Peak height '+Math.round(height*1000)+' mm · '+hits+' contact vertices'
-      if(simulation.crane){
+      if(simulation.objectName){
         if(inspecting()){
           const length=(f,i,j)=>Math.hypot(f[4*i]-f[4*j],f[4*i+1]-f[4*j+1],f[4*i+2]-f[4*j+2])
           const sum=simulation.segments.reduce((total,[a,b])=>{
@@ -205,7 +211,7 @@ function display(t){
           $('stats').textContent='RMS edge change '+(100*Math.sqrt(sum/simulation.segments.length)).toFixed(1)+'% · '+hits+' contact vertices'
         }
         const stage=simulation.labels[Math.floor(index/simulation.duration)]
-        return (stage??(index===simulation.stop?'Completed crane':'Gravity test'))+'  /  '+(index/120).toFixed(2)+' s'
+        return (stage??(index===simulation.stop?'Completed '+simulation.objectName:'Gravity test'))+'  /  '+(index/120).toFixed(2)+' s'
       }
       return (index/120).toFixed(2)+' s / '+((simulation.frames.length-1)/120).toFixed(2)+' s'
     }
@@ -233,12 +239,16 @@ function display(t){
 // The parent project supplies the optional WebGPU experiment.
 const loadSequence=typeof __PAPER_PHYSICS__!=='undefined'&&import.meta.glob('../src/paper-sequence.js')['../src/paper-sequence.js']
 const loadTest=typeof __PAPER_PHYSICS__!=='undefined'&&import.meta.glob('../src/paper-test.js')['../src/paper-test.js']
+const presets=new Map([['testCrane','crane'],['testBox','box']])
 if(loadTest){
   $('pattern').add(new Option('NeDO · Paper crane','testCrane'))
+  $('pattern').add(new Option('NeDO \u00b7 Corner box','testBox'))
   $('pattern').add(new Option('NeDO · Tent release','test110'))
   $('pattern').add(new Option('NeDO · Tight fold','test168'))
 }
 const resolution=$('resolution')
+const dense=document.createElement('optgroup')
+let denseChoice=null
 let activeRun=null
 function describeMesh(actual=0){
   const requested=Number(resolution.value)
@@ -253,9 +263,13 @@ function describeMesh(actual=0){
 if(loadTest){
   $('meshControls').hidden=false
   for(const width of [9,13,17,21,25])resolution.add(new Option(width+' × '+width,width))
+  dense.label='Dense (slower)'
+  for(const width of [33,41,49,61,81])dense.append(new Option(width+' \u00d7 '+width,width))
+  resolution.append(dense)
   const grid=new URLSearchParams(location.search).get('grid')
   if([...resolution.options].some(o=>o.value===grid))resolution.value=grid
   resolution.onchange=()=>{
+    denseChoice=null
     describeMesh()
     if(activeRun){
       const {angle,full}=activeRun
@@ -316,7 +330,9 @@ async function runTest(angle,full=false,cursor=null){
   describeMesh()
   $('stages').replaceChildren()
   $('stages').hidden=true
-  $('description').textContent=angle==='crane'?
+  const objectName=typeof angle==='string'?angle:null
+  $('description').textContent=angle==='box'?
+    'Raise the walls together, then wrap each corner flap. Release the finished box to test it under gravity.':angle==='crane'?
     'One guided sheet. The later folds stretch the mesh. Playback pauses at the crane. Release tests it under gravity.':full?
     'Spring forces guide one sheet through each fold. The guides then release it under gravity. Cyan dots mark self-contact.':releaseDescription
   job=new AbortController()
@@ -345,7 +361,7 @@ async function runTest(angle,full=false,cursor=null){
     if(result.labels){
       $('progress').textContent=result.warning??'NeDO · 120 steps/s'
       $('stages').hidden=false
-      for(const [i,label] of [...result.labels,angle==='crane'?'Finished crane':'Release'].entries()){
+      for(const [i,label] of [...result.labels,objectName?'Finished '+objectName:'Release'].entries()){
         const button=document.createElement('button')
         button.textContent=(i+1)+'  '+label
         const start=i*result.duration
@@ -355,8 +371,8 @@ async function runTest(angle,full=false,cursor=null){
       }
     }
     if(result.frames.length<2)throw Error(result.warning??'Could not start the sequence.')
-    result.crane=angle==='crane'
-    player.configure(result.frames.length-1,'',0,1/120,1,result.crane&&!result.warning?result.stop:null)
+    result.objectName=objectName
+    player.configure(result.frames.length-1,'',0,1/120,1,result.objectName&&!result.warning?result.stop:null)
     player.seek(cursor??0)
     if(cursor===null)player.play()
   }catch(e){
@@ -365,5 +381,6 @@ async function runTest(angle,full=false,cursor=null){
     player.configure(0,Array.isArray(angle)?'Return to the editor to adjust the fold':'Select a geometric pattern to continue')
   }
 }
-if(loadTest&&new URLSearchParams(location.search).get('pattern')==='crane')$('pattern').value='testCrane'
+const initialPattern=new URLSearchParams(location.search).get('pattern')
+if(loadTest)for(const [key,name] of presets)if(name===initialPattern)$('pattern').value=key
 reset()

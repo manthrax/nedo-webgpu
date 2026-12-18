@@ -1,3 +1,4 @@
+import {boxPose,boxStages} from './box.js'
 import {cranePose,stages} from './crane.js'
 import {Vector3} from 'three'
 import {foldedSheet,meshCandidates} from './folded-sheet.js'
@@ -40,6 +41,7 @@ function basePose(cells,stage,t){
 }
 
 function target(steps,cells,stage,t){
+  if(steps==='box')return boxPose(cells,stage,t)
   if(steps==='crane'&&stage>=6)return cranePose(cells,stage,t)
   if(steps==='crane')return basePose(cells,stage,t)
   const current={...steps[stage],degrees:steps[stage].degrees*ease(t)}
@@ -48,11 +50,12 @@ function target(steps,cells,stage,t){
 
 export async function sequence(steps,signal,progress,requested=0){
   const crane=steps==='crane'
-  const labels=crane?stages:steps.map((step,i)=>step.label||'Fold '+(i+1))
+  const preset=crane||steps==='box'
+  const labels=crane?stages:steps==='box'?boxStages:steps.map((step,i)=>step.label||'Fold '+(i+1))
   let sheet,cells
-  for(const size of crane?[requested||12]:meshCandidates(requested,[16,17,15,14,18,13,20])){
-    sheet=foldedSheet(crane?[]:steps,size,false,crane)
-    if(crane||!crossingTest(sheet)(new Float32Array(sheet.rest.flatMap(p=>[...p,0])))){
+  for(const size of preset?[requested||(crane?12:16)]:meshCandidates(requested,[16,17,15,14,18,13,20])){
+    sheet=foldedSheet(preset?[]:steps,size,false,preset)
+    if(preset||!crossingTest(sheet)(new Float32Array(sheet.rest.flatMap(p=>[...p,0])))){
       cells=size
       break
     }
@@ -65,7 +68,8 @@ export async function sequence(steps,signal,progress,requested=0){
   const check=crossingTest(sheet)
   const hinges=new Float32Array(sheet.second)
   const targets=new Float32Array(sheet.rest.length*4)
-  const solver=await createSolver('cloth',{model:sheet,pins:0,mode:8,thin:true,checkpoint:'../nedo.bin'})
+  const density=Math.max(1,cells/24)
+  const solver=await createSolver('cloth',{density,model:sheet,pins:0,mode:8,thin:true,checkpoint:'../nedo.bin'})
   let warning
   try{
     for(let i=1;i<=total;i++){
@@ -87,7 +91,7 @@ export async function sequence(steps,signal,progress,requested=0){
       // reset between folds. Retain the last rest angles on release.
       const guide=crane&&i>duration*8?125000:30000
       const frame=await solver.step({targets,hinges:guided?hinges:null,
-        motion:[guided?guide:0,0,0],damping:guided?14:5,ratio:45,friction:.8,selfCollision:true})
+        motion:[guided?guide*density*density:0,0,0],damping:guided?14:5,ratio:45,friction:.8,selfCollision:true})
       if(check(frame)){
         warning='Stopped before a detected crossing at step '+i+'.'
         break

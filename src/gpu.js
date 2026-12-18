@@ -54,8 +54,18 @@ export async function createSolver(kind='beam',experiment=null) {
   // Specialize the hinge at compile time to keep legacy cloth arithmetic intact.
   const material=clothSource.replace(/\/\*(paper|flat)\*\/([\s\S]*?)\/\*end\*\//g,
     (_,kind,body)=>(kind==='paper')===(mode===8)?body:'')
-  const contacts=experiment?.thin?contactSource.replace('thickness=.007','thickness=.0025').replace('search=.018','search=.009'):contactSource
-  const code=source.trim()
+  const density=experiment?.density??1
+  const contacts=experiment?.thin?contactSource
+    .replace('thickness=.007','thickness='+(.0025/density))
+    .replace('search=.018','search='+(.009/density)):contactSource
+  // Large paper grids exceed the uniform binding limit. Append their
+  // target vectors to the topology buffer instead of adding a ninth
+  // storage binding. Topology indices remain unchanged.
+  const packedTargets=mode===8&&(n+32)*16>device.limits.maxUniformBufferBindingSize
+  const offset=links.length
+  const linkData=new Uint32Array(offset+(packedTargets?4*n:0))
+  linkData.set(links)
+  let code=source.trim()
     .replace('// MATERIAL',()=>cloth?material+'\n'+contacts:beamSource)
     .replaceAll('PAIR_GROUP_SIZE',tiled?'8':'16')
     .replace('USE_TILES',String(tiled))
@@ -63,8 +73,15 @@ export async function createSolver(kind='beam',experiment=null) {
     .replace('FACE_COUNT',faces+'u').replace('EDGE_COUNT',edges+'u')
     .replace('NODE_COUNT',n+'u').replace('PIN_COUNT',pinned+'u')
     .replace('EXPERIMENT',mode+'u')
-    .replace('CONTROL_COUNT',(mode?n:1)+'u')
+    .replace('CONTROL_COUNT',(mode&&!packedTargets?n:1)+'u')
     .replace(/\$([\w.]+)/g,(_,name)=>offsets[name]+'u')
+  if(packedTargets){
+    code=code.replaceAll('driver.targets[i]','readTarget(i)')+`
+fn readTarget(i:u32)->vec4f{
+  let j=${offset}u+4u*i;
+  return bitcast<vec4f>(vec4u(links[j],links[j+1],links[j+2],links[j+3]));
+}`
+  }
   const module=device.createShaderModule({code})
   const errors=(await module.getCompilationInfo()).messages.filter(m=>m.type==='error')
   if(errors.length) throw Error(errors.map(m=>m.lineNum+' '+m.message).join('\n'))
@@ -80,17 +97,17 @@ export async function createSolver(kind='beam',experiment=null) {
   }
   const size=n*16
   const buffers=[buffer(initial),buffer(packWeights(weights)),buffer(new Float32Array(model.elements.flat().concat(model.second??[]))),
-    buffer(new Uint32Array(links)),buffer(new Float32Array(4)),
+    buffer(linkData),buffer(new Float32Array(4)),
     buffer(new Float32Array(n*4),U.STORAGE|U.COPY_SRC),buffer(new Float32Array(16),U.UNIFORM)]
   if(cloth){
     // Two aligned vec3s per box, one atomic count plus 48 aligned pairs per vertex.
     buffers.push(device.createBuffer({size:(n+faces+edges+tileCount)*32,usage:U.STORAGE}),
       device.createBuffer({size:n*(16+48*48),usage:U.STORAGE}))
   }
-  // Driver targets and body proxies fit into a single uniform block.
+  // Only small grids store driver targets alongside the body proxies.
   // Keep an explicit uniform binding even for the base scenes.
   const drivers=new Float32Array(4*((mode?n:1)+32))
-  const control=buffer(drivers,U.UNIFORM)
+  const control=buffer(packedTargets?new Float32Array(4*33):drivers,U.UNIFORM)
   const read=device.createBuffer({size,usage:U.COPY_DST|U.MAP_READ})
   const bgLayout=device.createBindGroupLayout({entries:[...buffers.map((_,binding)=>({
     binding,visibility:GPUShaderStage.COMPUTE,buffer:{type:['storage','read-only-storage','read-only-storage','read-only-storage','storage','storage','uniform','storage','storage'][binding]}
@@ -120,7 +137,10 @@ export async function createSolver(kind='beam',experiment=null) {
       drivers.fill(0)
       drivers.set(targets??model.rest.flatMap(x=>[...x,0]))
       drivers.set(bodies,n*4)
-      device.queue.writeBuffer(control,0,drivers)
+      if(packedTargets){
+        device.queue.writeBuffer(buffers[3],offset*4,drivers,0,n*4)
+        device.queue.writeBuffer(control,16,drivers,n*4,32*4)
+      }else device.queue.writeBuffer(control,0,drivers)
     }
     device.queue.writeBuffer(buffers[6],0,new Float32Array([gravity,damping,ratio,kick,...center,friction,...motion,mode?bodies.length/8:radius,Number(selfCollision)]))
     const encoder=device.createCommandEncoder()

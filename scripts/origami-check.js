@@ -48,7 +48,10 @@ try{
     await page.click('#return')
   }
   async function checkSequence(label,folds){
-    if(label==='crane')await page.goto(root+'origami/?pattern=crane&grid=21')
+    const preset=label==='box'||label==='crane'
+    const boxWidth=process.argv.includes('--dense')?81:33
+    if(label==='box')await page.goto(root+'origami/?pattern=box&grid='+boxWidth)
+    else if(label==='crane')await page.goto(root+'origami/?pattern=crane&grid=21')
     else await page.click('#sequence')
     await page.waitForFunction(()=>document.querySelector('#stats').textContent||
       document.querySelector('#progress').textContent.includes('unavailable'),null,{timeout:60000})
@@ -73,7 +76,8 @@ try{
     }
     await page.locator('#stages button').last().click()
     assert.equal(await page.inputValue('#time'),String(120*folds))
-    if(label==='crane'){
+    if(preset){
+      if(label==='box')assert((await page.innerText('#meshInfo')).includes(boxWidth**2+' vertices'))
       assert.equal(await page.innerText('#play'),'Release')
       await page.click('#inspect')
       assert.match(await page.innerText('#stats'),/RMS edge change/)
@@ -87,7 +91,7 @@ try{
       await page.waitForFunction(()=>document.querySelector('#play').textContent==='Replay')
     }
     console.log(label,folds,'guided stages followed by release',message)
-    if(label!=='crane')await page.click('#return')
+    if(!preset)await page.click('#return')
   }
   await shot('origami')
   await checkSequence('kite',3)
@@ -142,6 +146,7 @@ try{
   await page.click('#edit')
   assert.equal(await page.innerText('#count'),'1 FOLD')
   await checkSequence('free',1)
+  await checkSequence('box',5)
   await checkSequence('crane',13)
   await page.selectOption('#pattern','free')
   await page.selectOption('#resolution','0')

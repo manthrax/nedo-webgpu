@@ -23,11 +23,11 @@ try{
       mountain:[{line:crease([1,0],[-1,0],-1),degrees:90}],
       quarter:[{line:crease([1,0],[-1,0]),degrees:180},{line:crease([0,1],[0,-1]),degrees:180}]
     }
-    const sequences={crane:'crane',kiteRun:cases.kite,envelopeRun:cases.envelope,quarterRun:cases.quarter}
+    const sequences={box:'box',crane:'crane',kiteRun:cases.kite,envelopeRun:cases.envelope,quarterRun:cases.quarter}
     for(const [name,angle] of Object.entries({...cases,...sequences})){
       const run=name in sequences?sequence:simulate
       const {frames,faces,segments}=await run(angle,new AbortController().signal,()=>{})
-      const folds=run===simulate?0:name==='crane'?13:angle.length
+      const folds=run===simulate?0:name==='crane'?13:name==='box'?5:angle.length
       let maxJump=0
       for(let t=1;t<frames.length;t++){
         const a=frames[t-1],b=frames[t]

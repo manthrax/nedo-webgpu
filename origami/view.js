@@ -7,23 +7,26 @@ export function createView(host){
   const renderer=new T.WebGLRenderer({antialias:true,alpha:true})
   renderer.setPixelRatio(Math.min(2,devicePixelRatio))
   host.append(renderer.domElement)
+  // OrbitControls caches the camera's up-axis transform at construction.
+  camera.up.set(0,0,1)
   const orbit=new OrbitControls(camera,renderer.domElement)
+  orbit.rotateSpeed=.65
   orbit.enablePan=false
   orbit.minZoom=.45
   orbit.maxZoom=5
-  camera.up.set(0,0,1)
   const render=()=>renderer.render(scene,camera)
   orbit.addEventListener('change',render)
-  let crane=false
-  function setCrane(value){
-    if(crane===value)return
-    crane=value
+  let preset=null
+  function setPreset(value){
+    if(preset===value)return
+    preset=value
     reset()
   }
   function reset(top=false){
-    orbit.target.set(0,0,crane ? .48 : 0)
+    const crane=preset==='crane'
+    orbit.target.set(0,0,crane ? .48 : preset==='box' ? .28 : 0)
     camera.position.set(...(top?[0,-.001,5]:crane?[3.6,-5,3.2]:[2,-4,4.6]))
-    camera.zoom=crane?1.12:1
+    camera.zoom=preset?1.12:1
     camera.updateProjectionMatrix()
     orbit.update()
     render()
@@ -52,7 +55,9 @@ export function createView(host){
   const materials=[0xff6846,0xffe3b7].map(color=>new T.MeshStandardMaterial({color,roughness:.88}))
   const outline=new T.LineBasicMaterial({color:0x733c37,transparent:true,opacity:.58})
   const guide=new T.LineDashedMaterial({color:0x103b4f,dashSize:.045,gapSize:.027,depthTest:false,transparent:true})
+  let buffers
   function clear(){
+    buffers=null
     const used=new Set(paper.children.map(o=>o.geometry))
     paper.clear()
     used.forEach(g=>g.dispose())
@@ -99,37 +104,51 @@ export function createView(host){
   const contacts=new T.PointsMaterial({color:0x63fff1,size:6,depthTest:false,transparent:true})
   const facets=materials.map(m=>new T.MeshStandardMaterial({color:m.color,flatShading:true}))
   const border=new T.LineBasicMaterial({color:0x84361e,opacity:.5,transparent:true})
-  function simulation({faces,frames},index,inspect=true){
+  const wire=new T.MeshBasicMaterial({wireframe:true,color:0x733c37,transparent:true,opacity:.58})
+  function prepare(faces,n,inspect){
     clear()
-    const data=frames[index],points=[],hits=[]
-    for(let k=0;k<data.length;k+=4){
-      const v=new T.Vector3(data[k],-data[k+2],data[k+1]).multiplyScalar(6)
-      points.push(v)
-      if(data[k+3])hits.push(v)
-    }
-    const g=new T.BufferGeometry().setFromPoints(points)
+    // Keep GPU buffers, material topology and shared positions across frames.
+    const positions=new T.BufferAttribute(new Float32Array(n*3),3).setUsage(T.DynamicDrawUsage)
+    const hits=new T.BufferAttribute(new Float32Array(n*3),3).setUsage(T.DynamicDrawUsage)
+    const geometry=()=>new T.BufferGeometry().setAttribute('position',positions)
     const ids=faces.flat()
-    g.setIndex(ids)
-    g.computeVertexNormals()
-    const back=g.clone()
-    back.setIndex(ids.reverse())
-    back.computeVertexNormals()
-    const palette=crane?facets:materials
+    const g=geometry().setIndex(ids)
+    const back=geometry().setIndex(ids.reverse())
+    const palette=preset?facets:materials
     paper.add(new T.Mesh(g,palette[0]),new T.Mesh(back,palette[1]))
-    if(inspect)paper.add(new T.LineSegments(new T.WireframeGeometry(g),outline))
+    if(inspect)paper.add(new T.Mesh(g,wire))
     else{
-      // Trace the four edges of the original square on the simulated sheet.
-      const w=Math.sqrt(points.length),edge=[]
-      for(let i=0;i<w-1;i++)edge.push(points[i],points[i+1],points[i*w],points[(i+1)*w],
-        points[w*(w-1)+i],points[w*(w-1)+i+1],points[w*(i+1)-1],points[w*(i+2)-1])
-      paper.add(new T.LineSegments(new T.BufferGeometry().setFromPoints(edge),border))
+      const w=Math.sqrt(n),edge=[]
+      for(let i=0;i<w-1;i++)edge.push(i,i+1,i*w,(i+1)*w,
+        w*(w-1)+i,w*(w-1)+i+1,w*(i+1)-1,w*(i+2)-1)
+      paper.add(new T.LineSegments(geometry().setIndex(edge),border))
     }
-    const dots=new T.Points(new T.BufferGeometry().setFromPoints(hits),contacts)
+    const dots=new T.Points(new T.BufferGeometry().setAttribute('position',hits),contacts)
     dots.renderOrder=2
-    if(inspect&&hits.length)paper.add(dots)
-    else dots.geometry.dispose()
-    render()
-    return hits.length
+    dots.visible=inspect
+    paper.add(dots)
+    for(const child of paper.children)child.frustumCulled=false
+    buffers={faces,inspect,positions,hits,g,back,dots}
   }
-  return {draw,reset,simulation,setCrane}
+  function simulation({faces,frames},index,inspect=true){
+    const data=frames[index]
+    if(buffers?.faces!==faces||buffers.inspect!==inspect)prepare(faces,data.length/4,inspect)
+    const {positions,hits,g,back,dots}=buffers
+    let count=0
+    for(let k=0;k<data.length;k+=4){
+      const x=6*data[k],y=-6*data[k+2],z=6*data[k+1]
+      positions.setXYZ(k/4,x,y,z)
+      if(data[k+3])hits.setXYZ(count++,x,y,z)
+    }
+    positions.needsUpdate=true
+    hits.needsUpdate=true
+    dots.geometry.setDrawRange(0,count)
+    if(!preset){
+      g.computeVertexNormals()
+      back.computeVertexNormals()
+    }
+    render()
+    return count
+  }
+  return {draw,reset,simulation,setPreset}
 }

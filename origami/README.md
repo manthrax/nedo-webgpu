@@ -4,7 +4,7 @@
 
 Select Kite base or Envelope and use the angle slider to preview the highlighted flap. Complete fold flattens it and advances to the next crease. Choose Free fold to start from a square. Drag on the map from a point on the sheet to where it should land. Drawing over a guided pattern switches to free folding while keeping the completed folds. Changing the pattern in the dropdown starts a new sheet.
 
-The dashed line bisects the two points. The orange side rotates above the sheet for valley folds and below it for mountain folds. Orbit the 3D preview to inspect either side. Undo restores the flat stack before the last fold.
+The dashed line bisects the two points. The orange side rotates above the sheet for valley folds and below it for mountain folds. Orbit the 3D preview to inspect either side. NeDO uses Y up. The preview maps its coordinates to (x, -z, y) so that Z is up. Undo restores the flat stack before the last fold.
 
 ## Playback
 
@@ -13,6 +13,8 @@ Play the entire guided sequence, or complete free folds to record a custom seque
 ## Mesh resolution
 
 Use **Mesh resolution** to select Auto or 9, 13, 17, 21 or 25 vertices per side. The paper stays 30 cm wide. Auto preserves the original per-pattern grid choices. The setting applies to NeDO sequences and releases, including the crane and tent presets. The geometric editor is unchanged.
+
+The crane and corner box also offer 33, 41, 49, 61 and 81 vertices per side. The [81 by 81 crane](https://manthrax.github.io/nedo-webgpu/origami/?pattern=crane&grid=81) has 12,800 triangles and uses about 174 MiB for the recording alone. Allow a minute or more depending on hardware. Above 25, the solver scales the contact gap and search radius in proportion to the grid spacing and increases guide strength with the inverse square of that spacing. These are experimental settings. At 81 the contact gap is 0.75 mm.
 
 Changing resolution reruns an active simulation. Pause first to compare the same frame across grids. The readout reports the actual grid, vertex and triangle counts. If a folded mesh intersects itself, the bench may try nearby sizes and display **Adjusted to**. Finer sampling costs more and can change crease alignment, contact and stiffness. It does not guarantee more accurate physics.
 
@@ -32,6 +34,12 @@ The solver uses one connected sheet throughout. The later steps approximate the 
 
 Use **Mesh** to see triangles and self-contact markers. The RMS edge change measures how far simulated edge lengths deviate from their original flat lengths. The finished 13 by 13 mesh measured about 20% in a local test. Individual edges can change more. The crossing check does not test whether the material could be folded this way without stretching.
 
+## Corner box
+
+[Fold the corner box](https://manthrax.github.io/nedo-webgpu/origami/?pattern=box). The center of the sheet forms a square floor. All four walls rise together while the corners fold along their diagonals. Four more stages wrap the triangular flaps around the outside. Click **Finished box**, then **Release** to watch how the walls respond.
+
+To design a new preset, start with the original sheet coordinates of each hinge and tip. In src/box.js the distance from a point to the quarter lines determines whether it lies on the floor, a wall or a corner. The two triangles at each corner share a moving tip. Compute its position from the wall edges, then rotate the flap around the corner. Return the points in the original grid order for every stage. The shared sequence runner converts them into guide forces and preferred hinge angles. Check edge change with **Mesh** and watch the release to see where the design relies on guidance.
+
 ## Release a single pose
 
 Choose **Release pose** in a WebGPU browser. The bench releases the current shape under gravity with no pins. This includes the angle slider preview, even before you complete the fold. During playback, the shape comes from the current timeline position instead. Try the initial kite at 115 degrees, then compare it with the completed kite.
@@ -50,7 +58,7 @@ These two presets use a 7 mm contact separation. They do not establish long-term
 
 ## Geometric editor
 
-The guided and free folds use a geometric model with rigid panels. It runs without WebGPU or NeDO. All layers on one side of a straight crease move together. The editor does not run a force solver or check collisions while you fold. Gaps between faces are for display only. A pattern can request a physically impossible fold. The dedicated crane sequence runs separately from this editor.
+The guided and free folds use a geometric model with rigid panels. It runs without WebGPU or NeDO. All layers on one side of a straight crease move together. The editor does not run a force solver or check collisions while you fold. Gaps between faces are for display only. A pattern can request a physically impossible fold. The crane and corner box run separately from this editor.
 
 ## Extracting this project
 
