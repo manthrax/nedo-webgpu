@@ -12,6 +12,13 @@ struct Params {gravity:f32, damping:f32, ratio:f32, kick:f32, center:vec3f, fric
 @group(0) @binding(4) var<storage,read_write> logScale:vec4f;
 @group(0) @binding(5) var<storage,read_write> outputX:array<vec4f>;
 @group(0) @binding(6) var<uniform> p:Params;
+const mode=EXPERIMENT;
+struct Drivers { targets:array<vec4f,CONTROL_COUNT>, bodies:array<vec4f,32> }
+@group(0) @binding(9) var<uniform> driver:Drivers;
+fn fixed(i:u32)->bool{
+  if(mode>=4u){return driver.targets[i].w>0.5;}
+  return i<pins;
+}
 const dt=1.0/120.0;
 const n=NODE_COUNT;
 const pins=PIN_COUNT;
@@ -20,7 +27,13 @@ const pins=PIN_COUNT;
 fn predict(@builtin(global_invocation_id) id:vec3u){
   let i=id.x;
   if(i>=n){return;}
-  let v=nodes[i].velocity+vec3f(p.kick*f32(i/9u)/16.0,0,0);
+  if(mode>=4u && fixed(i)){
+    nodes[i].candidate=driver.targets[i].xyz;
+    nodes[i].inertial=nodes[i].candidate;
+    return;
+  }
+  var v=nodes[i].velocity+vec3f(p.kick*f32(i/9u)/16.0,0,0);
+  if(mode==2u){v=nodes[i].velocity+vec3f(0,p.kick,0);}
   let x=nodes[i].x+dt*exp(-p.damping*dt)*v;
   nodes[i].inertial=x;
   nodes[i].candidate=x-vec3f(0,clamp((nodes[i].previous.y-v.y)*dt,0.0,p.gravity*dt*dt),0);
@@ -140,7 +153,7 @@ fn scaleNet(@builtin(local_invocation_index) k:u32){
 @compute @workgroup_size(64)
 fn update(@builtin(global_invocation_id) id:vec3u){
   let i=id.x;
-  if(i>=n || i<pins){return;}
+  if(i>=n || fixed(i)){return;}
   let old=nodes[i].candidate;
   let x=old+exp(logScale.xyz)*nodes[i].direction;
   nodes[i].last=nodes[i].grad;
@@ -151,7 +164,8 @@ fn update(@builtin(global_invocation_id) id:vec3u){
 fn finish(@builtin(global_invocation_id) id:vec3u){
   let i=id.x;
   if(i>=n){return;}
-  let x=constrain(nodes[i].candidate);
+  var x=constrain(nodes[i].candidate);
+  if(mode>=4u && fixed(i)){x=driver.targets[i].xyz;}
   nodes[i].previous=nodes[i].velocity;
   nodes[i].velocity=(x-nodes[i].x)/dt;
   nodes[i].x=x;

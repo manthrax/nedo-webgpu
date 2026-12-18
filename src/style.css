@@ -111,3 +111,38 @@ header>a{margin-left:4px}
 @media(max-width:1140px){#latency{display:none}}
 @media(max-width:410px){header svg{display:none}}
 @media(max-width:355px){header small{font-size:0;gap:0}}
+
+#browse{display:flex;align-items:center;gap:7px;color:var(--mint);font-size:14px;padding:5px 12px;height:30px}
+#gallery{color:inherit;background:#111924;border:1px solid #344256;width:min(1080px,94vw);padding:18px 24px 24px;border-radius:18px;max-height:91dvh}
+#gallery::backdrop{background:#030913dc}
+#gallery .row{margin-bottom:14px}
+#gallery h2{font-size:25px}
+#gallery form button{font-size:26px}
+#scenes{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+#scenes a{margin:0;border:1px solid var(--edge);background:#182332;border-radius:10px;overflow:hidden;padding-bottom:12px}
+#scenes a:is(:hover,[aria-current]){border-color:var(--mint)}
+#scenes img{display:block;aspect-ratio:1.82;width:100%;object-fit:cover;margin-bottom:10px}
+#scenes b,#scenes p{display:block;margin:0 12px}
+#scenes p{margin-top:5px;color:#adbbce;line-height:1.4;font-size:13px}
+#choices{position:absolute;display:flex;gap:6px;left:34px;top:147px;z-index:2;flex-wrap:wrap}
+#choices button{padding:0 12px;color:var(--mint);height:32px;background:#162333;border:1px solid #405265;font-size:13px}
+#choices button:hover,#choices button[aria-pressed=true]{background:#254743}
+body.extra .legend{max-width:330px;line-height:1.45}
+body.extra #chart{height:54px}
+@media(max-width:1280px){header span{display:none}}
+@media(max-width:950px){#scenes{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:800px){#choices{left:20px;top:116px}body.extra .legend{max-width:280px;font-size:12px}#gallery{padding:12px}#scenes{grid-template-columns:repeat(2,1fr);gap:9px}}
+@media(max-width:710px){nav a{display:none}#browse{height:26px}header svg{display:block}#scenes p{font-size:12px}#scenes b{font-size:13px}}
+@media(max-width:410px){header>svg{display:none}#choices button{padding:0 8px}}
+
+@media(min-width:801px) and (max-width:1070px){body.extra .title{left:20px}body.extra .legend{max-width:270px}body.extra #choices{left:20px;top:137px}}
+@media(max-height:730px) and (min-width:801px){body.extra .title{top:18px}body.extra #choices{top:125px}}
+
+@media(min-width:951px) and (max-height:850px){
+  #gallery{padding:12px 20px}
+  #gallery .row{margin-bottom:9px}
+  #scenes{gap:10px}
+  #scenes img{aspect-ratio:2.12}
+  #scenes p{font-size:12px}
+  #scenes a{padding-bottom:9px}
+}

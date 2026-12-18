@@ -9,7 +9,7 @@
     "dev": "vite --host 127.0.0.1 --port 5174 --strictPort",
     "build": "vite build --base=./",
     "bench": "node scripts/bench.js",
-    "test": "npm run build && node scripts/check.js && node scripts/cloth-check.js && node scripts/fold-check.js && node scripts/layers-check.js"
+    "test": "npm run build && node scripts/check.js && node scripts/cloth-check.js && node scripts/fold-check.js && node scripts/layers-check.js && node scripts/experiments.js && node scripts/gallery-check.js"
   },
   "type": "module",
   "devDependencies": {

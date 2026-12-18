@@ -36,15 +36,32 @@ fn contact(gap:f32,normal:vec3f,relative:vec3f)->vec3f{
   let r=min(dist/.0003,1.0);
   return load*(p.friction*r*(2.0-r)*slip/max(dist,1e-9)-normal);
 }
+// A capsule uses two consecutive endpoints with radius in the first w.
+fn distanceVector(x:vec3f,j:u32)->vec3f{
+  let start=driver.bodies[2*j].xyz;
+  let axis=driver.bodies[2*j+1].xyz-start;
+  let q=x-start;
+  return q-clamp(dot(q,axis)/max(dot(axis,axis),1e-10),0.0,1.0)*axis;
+}
 @compute @workgroup_size(64)
 fn gradient(@builtin(global_invocation_id) id:vec3u){
   let i=id.x;
   if(i>=n){return;}
+  if(fixed(i)){nodes[i].grad=vec3f(0);return;}
   let x=nodes[i].candidate;
   let dx=x-nodes[i].x;
   let offset=x-p.center;
-  var g=contact(length(offset)-p.radius,normalize(offset),dx-p.motion)
-       +contact(x.y,vec3f(0,1,0),dx);
+  var g=contact(x.y,vec3f(0,1,0),dx);
+  if(mode==0u){
+    g+=contact(length(offset)-p.radius,normalize(offset),dx-p.motion);
+  }else{
+    for(var j=0u;j<u32(p.radius);j++){
+      let d=distanceVector(x,j);
+      let l=length(d);
+      let r=driver.bodies[2*j].w;
+      if(l<r+shell){g+=contact(max(-.003,l-r),d/max(l,1e-8),dx);}
+    }
+  }
   var mass=0.0;
   for(var j=links[3*i];j<links[3*i+1];j++){
     let index=links[j];
@@ -55,14 +72,16 @@ fn gradient(@builtin(global_invocation_id) id:vec3u){
     let c=nodes[u32(mesh[t+2])].candidate;
     let h=mesh[t+4];
     if(mesh[t+3]<0.0){
-      let f0=(b-a)/h; let f1=(c-a)/h;
+      var h2=h;
+      if(mode==6u){h2=mesh[(arrayLength(&mesh)/6)*5+t/5];}
+      let f0=(b-a)/h; let f1=(c-a)/h2;
       let cr=cross(f0,f1);
       let jac=max(length(cr),1e-10);
       let pressure=(60.0*(jac-1.0)-20.0)/jac;
-      let g1=0.5*h*(20.0*f0+pressure*cross(f1,cr));
+      let g1=0.5*h2*(20.0*f0+pressure*cross(f1,cr));
       let g2=0.5*h*(20.0*f1+pressure*cross(cr,f0));
       g+=select(select(-g1-g2,g1,k==1),g2,k==2);
-      mass+=0.4*h*h/6.0;
+      mass+=0.4*h*h2/6.0;
     }else{
       g+=hinge(a,b,c,nodes[u32(mesh[t+3])].candidate,.003*h*p.ratio,k);
     }
@@ -71,6 +90,16 @@ fn gradient(@builtin(global_invocation_id) id:vec3u){
   nodes[i].grad=g+mass*((x-nodes[i].inertial)/(dt*dt)+vec3f(0,p.gravity,0));
 }
 fn constrain(x:vec3f)->vec3f{
+  if(mode>=4u){
+    var y=x;
+    for(var j=0u;j<u32(p.radius);j++){
+      let d=distanceVector(y,j);
+      let l=length(d);
+      let r=driver.bodies[2*j].w+.004;
+      if(l<r){y+=d*((r-l)/max(l,1e-8));}
+    }
+    return vec3f(y.x,max(y.y,.003),y.z);
+  }
   let d=x-p.center;
   let q=p.center+d*max(1.0,(p.radius+.003)/max(length(d),1e-8));
   return vec3f(q.x,max(q.y,.002),q.z);

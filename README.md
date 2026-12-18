@@ -1,8 +1,8 @@
 # NeDO Physics Lab for WebGPU
 
-Three interactive client-side simulations adapted from [Neural Deformable Optimizer](https://github.com/zhojyu/nedo) by Jingyu Zhou, Chenyang Zhou, Junjie Cao, Miles Macklin and Anka He Chen.
+Twelve interactive browser demos adapted from [Neural Deformable Optimizer](https://github.com/zhojyu/nedo) by Jingyu Zhou, Chenyang Zhou, Junjie Cao, Miles Macklin and Anka He Chen.
 
-**[Open the live demo](https://manthrax.github.io/nedo-webgpu/)**  |  [Multilayer cloth](https://manthrax.github.io/nedo-webgpu/?scene=layers)  |  [Folded drop](https://manthrax.github.io/nedo-webgpu/?drop=fold)  |  [Elastic beam](https://manthrax.github.io/nedo-webgpu/?scene=beam)
+**[Open the gallery](https://manthrax.github.io/nedo-webgpu/?gallery=1)**  |  [Multilayer cloth](https://manthrax.github.io/nedo-webgpu/?scene=layers)  |  [Folded drop](https://manthrax.github.io/nedo-webgpu/?drop=fold)  |  [Elastic beam](https://manthrax.github.io/nedo-webgpu/?scene=beam)
 
 [![Three layers of fabric draped over a sphere](public/preview.png)](https://manthrax.github.io/nedo-webgpu/?scene=layers)
 
@@ -19,7 +19,7 @@ npm ci
 npm run dev
 ```
 
-Open http://127.0.0.1:5174/ in Chrome or Edge. All three scenes use the same pretrained optimizer.
+Open http://127.0.0.1:5174/ in Chrome or Edge. All presets use the same pretrained optimizer.
 
 - **Cloth** opens by default. Drag the rounded center of the drape to move the sphere underneath. Drag outside it to orbit. Try **Sweep sphere** for continuous motion or **See through fabric** to inspect contact. Set friction near zero to make the cloth slip. The chart tracks the lowest vertex above the floor.
 - **Layers** drops three differently sized sheets. Click **Top**, **Middle** or **Bottom** to show or hide individual sheets.
@@ -28,6 +28,23 @@ Open http://127.0.0.1:5174/ in Chrome or Edge. All three scenes use the same pre
 Scroll to zoom and use the upper-right control to reset the camera. Pause and single-step to inspect the mesh. Restart resets the simulation and retains your controls. Restore defaults resets the sliders.
 
 `npm run build` creates a static site in `dist/`. Serve that directory over HTTPS or localhost. Opening index.html directly from disk will not work. No backend or Python environment is required to run the demo.
+
+## More experiments
+
+These browser adaptations use original procedural geometry and motion. Each link starts a live simulation with the same NeDO checkpoint. They illustrate the effects with simplified setups and have not been validated against the paper's trajectories.
+
+| Demo | What to try |
+| --- | --- |
+| [Torsion ribbon](https://manthrax.github.io/nedo-webgpu/?scene=twist) | Watch the two clamps turn in opposite directions, then unwind them. |
+| [Squishy ball](https://manthrax.github.io/nedo-webgpu/?scene=ball) | Throw the ball and watch it flatten and rebound. A vertical impulse supplements the elastic floor response. |
+| [Porcelain recovery](https://manthrax.github.io/nedo-webgpu/?scene=teapot) | Flatten or crush the teapot and watch the silhouette recover. |
+| [Scrambled teapot](https://manthrax.github.io/nedo-webgpu/?scene=teapot&start=scatter) | Inspect the randomized tetrahedral cage. A spring toward the rest pose guides recovery, and the surface follows the cage. |
+| [Hanging beam](https://manthrax.github.io/nedo-webgpu/?scene=mass) | Change the density ratio between alternating bands from 1 to 100. |
+| [Mannequin cape](https://manthrax.github.io/nedo-webgpu/?scene=cape) | Orbit the moving figure to see how the fabric hangs from the shoulders. |
+| [Layered dance](https://manthrax.github.io/nedo-webgpu/?scene=dance) | Hide either skirt to inspect the other as the dancer turns. |
+| [Shirt folding](https://manthrax.github.io/nedo-webgpu/?scene=robot) | Follow two grippers as they fold the hem toward the pinned shoulders. |
+
+The mannequins use scripted poses and capsule collision shapes. The robot follows a scripted path with pinned grips. It demonstrates a single fold without autonomous grasp planning.
 
 ## Publishing
 
@@ -43,7 +60,7 @@ Open [Layers](https://manthrax.github.io/nedo-webgpu/?scene=layers) to drop thre
 | Middle | 78 cm | 25 degrees | Gold |
 | Bottom | 94 cm | 0 degrees | Blue |
 
-The sizes and angles expose each hem. The initial vertical gap is 12 mm. Each sheet has its own triangles, bending hinges, rest shape and mesh connectivity. They share the neural optimizer and contact search. Six separation passes per step help distribute the load through the stack. Switching **Cloth collisions** restarts the scene and toggles both internal folds and contact between sheets. Sphere and floor contacts remain enabled.
+The sizes and angles expose each hem. The initial vertical gap is 12 mm. Each sheet has its own triangles, bending hinges, rest shape and mesh connectivity. They share the neural optimizer and contact search. The solver uses six separation passes per step on the default grid and eight on finer grids. Switching **Cloth collisions** restarts the scene and toggles both internal folds and contact between sheets. Sphere and floor contacts remain enabled.
 
 The three colored buttons change visibility only. Hidden sheets continue to exert forces. The contact count and markers refer to vertices on visible sheets, including contacts with hidden sheets. The lowest-point graph and mesh totals always cover the entire stack.
 
@@ -75,9 +92,9 @@ Changing the resolution reloads the simulation with the current starting shape a
 
 The cloth scene uses a single square sheet, a 0.235 m radius sphere and a horizontal floor. The geometry and timestep are adapted for browser interaction. src/cloth.js creates the triangle, hinge and neighbor lists. src/cloth.wgsl implements membrane stretching and area preservation, dihedral bending, analytic sphere and floor contact, and regularized friction. A final projection guards against penetration at vertices.
 
-The browser-specific self-collision path in src/contact.wgsl builds bounding boxes and tests vertex/triangle and edge/edge pairs on the GPU. It excludes shared vertices. Closest-point weights and normals remain fixed during each time step. Contacts contribute normal and friction gradients to the neural solve. Three correction passes for a single sheet or six for a stack reduce remaining overlap. The target separation is 7 mm.
+The browser-specific self-collision path in src/contact.wgsl builds bounding boxes and tests vertex/triangle and edge/edge pairs on the GPU. It excludes shared vertices. Closest-point weights and normals remain fixed during each time step. Contacts contribute normal and friction gradients to the neural solve. Three correction passes for a single sheet or six to eight for a stack reduce remaining overlap. The target separation is 7 mm.
 
-Both cloth scenes use discrete contact detection. The pair search scales quadratically and stores up to 48 candidate constraints per vertex within an 18 mm search distance. Fast motion or tightly packed folds can still cause intersections. The demo does not implement continuous collision detection or multiple garments.
+Cloth simulations use discrete contact detection. The pair search scales quadratically and stores up to 48 candidate constraints per vertex within an 18 mm search distance. Fast motion or tightly packed folds can still cause intersections. The demo does not implement continuous collision detection.
 
 The beam mesh has 153 nodes and 384 tetrahedra. The first nine nodes are fixed. The default stiffness bands alternate between 10 kPa and 1 MPa. The timestep is 1/120 s and the default solver budget is 15 iterations per step. The beam uses src/beam.wgsl for stable Neo-Hookean gradients and has no contacts.
 
@@ -116,6 +133,8 @@ scripts/fold-check.js runs the folded drop at all three resolutions. An independ
 scripts/layers-check.js independently checks for nonincident edge/triangle intersections within and between sheets using CPU spatial bins. It checks all 480 steps of a drop and full sweep on the default mesh, and every sixth step of a 240-step drop and partial sweep at each higher resolution. It also checks center ordering, ground and sphere clearance, visibility controls and the mobile layout. These tests cannot exclude intersections between samples.
 
 The beam fixture uses the upstream PyTorch LearnedOptimizer and an independent PyTorch implementation of the beam physics with the exported mesh. It does not use the upstream Warp/Triton runner. Expect numerical differences from reduction order, approximate GELU and floating-point behavior. This short comparison does not establish long-term equivalence.
+
+Run `node scripts/gallery-check.js --live` to check every deployed gallery link in Chrome. To regenerate the thumbnails locally, run `npm run build` followed by `node scripts/gallery.js`, then rebuild to include the new images.
 
 ## Regenerate assets
 

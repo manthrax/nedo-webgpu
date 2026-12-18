@@ -4,7 +4,6 @@ import {origin,height,sheet,resolution,folded,layered} from './cloth.js'
 import {createScene} from './scene.js'
 
 const $=id=>document.getElementById(id)
-$('about').onclick=()=>$('credits').showModal()
 const cloth=new URLSearchParams(location.search).get('scene')!=='beam'
 $(layered?'layers':cloth?'cloth':'beam').setAttribute('aria-current','page')
 const query=new URLSearchParams(location.search)

@@ -22,9 +22,11 @@ function packWeights(weights){
   return packed
 }
 
-export async function createSolver(kind='beam') {
+export async function createSolver(kind='beam',experiment=null) {
   const cloth=kind==='cloth'
-  const model=cloth?sheet:beam
+  const model=experiment?.model??(cloth?sheet:beam)
+  const mode=experiment?.mode??0
+  const pinned=experiment?.pins??(cloth?0:9)
   const n=model.rest.length
   const adapter = await navigator.gpu?.requestAdapter({powerPreference:'high-performance'})
   if(!adapter) throw Error('WebGPU unavailable. Use Chrome or Edge with hardware acceleration on localhost or HTTPS.')
@@ -40,14 +42,14 @@ export async function createSolver(kind='beam') {
     links[3*i+2]=links.push(...neighbors)
   })
   const topology=links.length
-  const faces=cloth?sheet.faces.length:0, edges=cloth?sheet.segments.length:0
+  const faces=cloth?model.faces.length:0, edges=cloth?model.segments.length:0
   const vertexTiles=Math.ceil(n/16),faceTiles=Math.ceil(faces/16),edgeTiles=Math.ceil(edges/16)
   // For the 21x21 sheet, direct tests cost about as much as building tiles.
   const tiled=n>441
   const tileCount=tiled?vertexTiles+faceTiles+edgeTiles:0
   if(cloth){
-    for(const [a,b,c] of sheet.faces)links.push(a,b,c)
-    for(const [a,b] of sheet.segments)links.push(a,b)
+    for(const [a,b,c] of model.faces)links.push(a,b,c)
+    for(const [a,b] of model.segments)links.push(a,b)
   }
   const code=source.trim()
     .replace('// MATERIAL',()=>cloth?clothSource+'\n'+contactSource:beamSource)
@@ -55,7 +57,9 @@ export async function createSolver(kind='beam') {
     .replace('USE_TILES',String(tiled))
     .replace('TOPOLOGY_OFFSET',topology+'u')
     .replace('FACE_COUNT',faces+'u').replace('EDGE_COUNT',edges+'u')
-    .replace('NODE_COUNT',n+'u').replace('PIN_COUNT',cloth?'0u':'9u')
+    .replace('NODE_COUNT',n+'u').replace('PIN_COUNT',pinned+'u')
+    .replace('EXPERIMENT',mode+'u')
+    .replace('CONTROL_COUNT',(mode?n:1)+'u')
     .replace(/\$([\w.]+)/g,(_,name)=>offsets[name]+'u')
   const module=device.createShaderModule({code})
   const errors=(await module.getCompilationInfo()).messages.filter(m=>m.type==='error')
@@ -71,7 +75,7 @@ export async function createSolver(kind='beam') {
     return b
   }
   const size=n*16
-  const buffers=[buffer(initial),buffer(packWeights(weights)),buffer(new Float32Array(model.elements.flat())),
+  const buffers=[buffer(initial),buffer(packWeights(weights)),buffer(new Float32Array(model.elements.flat().concat(model.second??[]))),
     buffer(new Uint32Array(links)),buffer(new Float32Array(4)),
     buffer(new Float32Array(n*4),U.STORAGE|U.COPY_SRC),buffer(new Float32Array(16),U.UNIFORM)]
   if(cloth){
@@ -79,11 +83,15 @@ export async function createSolver(kind='beam') {
     buffers.push(device.createBuffer({size:(n+faces+edges+tileCount)*32,usage:U.STORAGE}),
       device.createBuffer({size:n*(16+48*48),usage:U.STORAGE}))
   }
+  // Driver targets and body proxies fit into a single uniform block.
+  // Keep an explicit uniform binding even for the base scenes.
+  const drivers=new Float32Array(4*((mode?n:1)+32))
+  const control=buffer(drivers,U.UNIFORM)
   const read=device.createBuffer({size,usage:U.COPY_DST|U.MAP_READ})
-  const bgLayout=device.createBindGroupLayout({entries:buffers.map((_,binding)=>({
+  const bgLayout=device.createBindGroupLayout({entries:[...buffers.map((_,binding)=>({
     binding,visibility:GPUShaderStage.COMPUTE,buffer:{type:['storage','read-only-storage','read-only-storage','read-only-storage','storage','storage','uniform','storage','storage'][binding]}
-  }))})
-  const group=device.createBindGroup({layout:bgLayout,entries:buffers.map((buffer,binding)=>({binding,resource:{buffer}}))})
+  })),{binding:9,visibility:GPUShaderStage.COMPUTE,buffer:{type:"uniform"}}]})
+  const group=device.createBindGroup({layout:bgLayout,entries:[...buffers.map((buffer,binding)=>({binding,resource:{buffer}})),{binding:9,resource:{buffer:control}}]})
   const layout=device.createPipelineLayout({bindGroupLayouts:[bgLayout]})
   const pipelines={}
   const stages=['predict','gradient','gradientRms','encode','blockNet','scaleNet','update','finish']
@@ -93,15 +101,23 @@ export async function createSolver(kind='beam') {
   }))
   const error=await device.popErrorScope()
   if(error) throw error
-  function reset(positions=model.rest){
+  function reset(positions=model.rest,velocity=null){
+    initial.fill(0)
+    if(velocity)velocity.forEach((v,i)=>initial.set(v,228*i+4))
     positions.forEach((x,i)=>initial.set(x,228*i))
     device.queue.writeBuffer(buffers[0],0,initial)
     device.queue.writeBuffer(buffers[4],0,new Float32Array(3).fill(Math.log(1e-4)))
   }
   reset()
-  async function step({gravity=9.81,damping=cloth?1.6:8,ratio=cloth?1:100,kick=0,iterations=15,center=origin,motion=[0,0,0],friction=.6,selfCollision=cloth}={},count=1){
+  async function step({gravity=9.81,damping=cloth?1.6:8,ratio=cloth?1:100,kick=0,iterations=15,center=origin,motion=[0,0,0],friction=.6,selfCollision=cloth,targets=null,bodies=[]}={},count=1){
     if(failure) throw failure
-    device.queue.writeBuffer(buffers[6],0,new Float32Array([gravity,damping,ratio,kick,...center,friction,...motion,radius,Number(selfCollision)]))
+    if(mode){
+      drivers.fill(0)
+      drivers.set(targets??model.rest.flatMap(x=>[...x,0]))
+      drivers.set(bodies,n*4)
+      device.queue.writeBuffer(control,0,drivers)
+    }
+    device.queue.writeBuffer(buffers[6],0,new Float32Array([gravity,damping,ratio,kick,...center,friction,...motion,mode?bodies.length/8:radius,Number(selfCollision)]))
     const encoder=device.createCommandEncoder()
     const pass=encoder.beginComputePass()
     pass.setBindGroup(0,group)
@@ -125,7 +141,7 @@ export async function createSolver(kind='beam') {
         run('scaleNet',1)
         run('update')
       }
-      if(cloth&&selfCollision)for(let iter=0;iter<(layered?6:3);iter++){
+      if(cloth&&selfCollision)for(let iter=0;iter<(layered&&n>1323?8:layered||mode===6||mode===7?6:3);iter++){
         run('separate')
         run('applySeparation')
       }

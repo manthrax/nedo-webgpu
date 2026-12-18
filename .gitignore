@@ -20,3 +20,5 @@ reference/
 .bench-baseline/
 /layers.png
 /layers-mobile.png
+
+/qa/

@@ -16,8 +16,12 @@
 </head><body>
 <header><svg width="33" height="34" viewBox="0 0 34 34" fill="none" stroke="currentColor" stroke-width="2.3"><path d="M2 10 17 2 32 10 17 18Z M2 16 17 24 32 16 M2 22 17 30 32 22"/></svg>
 <strong>NeDO</strong><span>Neural Deformable Optimizer</span>
-<nav aria-label="Scene"><a id="cloth" href="?scene=cloth">Cloth</a><a id="layers" href="?scene=layers">Layers</a><a id="beam" href="?scene=beam">Beam</a></nav>
+<nav aria-label="Scene"><button id="browse" aria-haspopup="dialog"><svg viewBox="0 0 18 18" width="16" height="16" fill="currentColor"><path d="M1 1h7v7H1zM10 1h7v7h-7zM1 10h7v7H1zM10 10h7v7h-7z"/></svg>Gallery</button><a id="cloth" href="?scene=cloth">Cloth</a><a id="layers" href="?scene=layers">Layers</a><a id="beam" href="?scene=beam">Beam</a></nav>
 <small id="status">Starting GPU</small><button id="about" aria-haspopup="dialog" aria-label="About NeDO" title="About NeDO">i</button><a href="https://github.com/manthrax/nedo-webgpu" target="_blank" rel="noopener">GitHub ↗</a></header>
+<dialog id="gallery" aria-labelledby="gallery-title">
+<div class="row"><h2 id="gallery-title">Physics gallery</h2><form method="dialog"><button aria-label="Close gallery">&times;</button></form></div>
+<div id="scenes"></div>
+</dialog>
 <dialog id="credits" aria-labelledby="credits-title">
 <form method="dialog"><button aria-label="Close">&times;</button></form>
 <h2 id="credits-title">About NeDO Physics Lab</h2>
@@ -27,6 +31,7 @@
 <p><a href="https://github.com/manthrax/nedo-webgpu">Browser source</a> &middot; <a href="./NeDO-LICENSE.txt">NeDO license</a> &middot; <a href="./Three-LICENSE.txt">Three.js license</a></p>
 </dialog>
 <main><section id="view">
+<div id="choices" hidden></div>
 <div class="title"><small>VOLUMETRIC ELASTICITY</small><h1>Cantilever beam</h1>
 <div class="legend"><i></i>Soft band <i></i>Stiff band</div>
 <div id="visibility" role="group" aria-label="Visible fabric layers" hidden></div>
@@ -59,4 +64,4 @@
 <div class="row"><span>−2 s</span><span>Now</span></div></div>
 <div class="metrics"><div>Vertices<b>153</b></div><div>Tetrahedra<b>384</b></div><div>Step size<b>8.33 ms</b></div></div>
 </aside></main>
-<script type="module" src="/src/main.js"></script></body></html>
+<script type="module" src="/src/entry.js"></script></body></html>

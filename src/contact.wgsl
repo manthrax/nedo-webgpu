@@ -194,7 +194,7 @@ fn separate(@builtin(global_invocation_id) id:vec3u){
 @compute @workgroup_size(64)
 fn applySeparation(@builtin(global_invocation_id) id:vec3u){
   let i=id.x;
-  if(i<n){nodes[i].candidate=nodes[i].direction;}
+  if(i<n && !fixed(i)){nodes[i].candidate=nodes[i].direction;}
 }
 fn touching(i:u32)->f32{
   if(p.enabled==0){return 0;}
